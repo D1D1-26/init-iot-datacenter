@@ -6,7 +6,7 @@
 
 #define PIN_DHT_INLET 4
 #define PIN_DHT_OUTLET 27
-#define PIN_PZEM_RX 16  // RX2 <- TX PZEM (lewat logic level converter)
+#define PIN_PZEM_RX 16  // RX2 <- TX PZEM (langsung, jadi PZEM wajib diberi 3,3 V, bukan 5 V)
 #define PIN_PZEM_TX 17  // TX2 -> RX PZEM
 #define PIN_SD_CS 5     // SPI: SCK 18, MISO 19, MOSI 23
 #define OLED_ADDR 0x3C  // I2C: SDA 21, SCL 22

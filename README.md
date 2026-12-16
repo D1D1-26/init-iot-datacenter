@@ -47,10 +47,10 @@ Firmware sudah terpasang di board, lengkap dengan node ID dan API key. Yang belu
 | DHT22 outlet | DATA | GPIO 27 |
 | OLED SSD1306 (alamat 0x3C) | SDA, SCL | GPIO 21, GPIO 22 |
 | MicroSD | CS, SCK, MISO, MOSI | GPIO 5, 18, 19, 23 |
-| PZEM-004T | TX | GPIO 16, lewat logic level converter |
-| PZEM-004T | RX | GPIO 17, lewat logic level converter |
+| PZEM-004T | TX | GPIO 16 |
+| PZEM-004T | RX | GPIO 17 |
 
-DHT22 dan OLED memakai 3,3 V. DHT22 tanpa modul perlu resistor 10 kΩ dari DATA ke 3,3 V. Sisi serial PZEM memakai 5 V. Semua GND disatukan.
+DHT22, OLED, dan sisi serial PZEM (pin 5V/VCC) memakai 3,3 V. Jangan beri PZEM 5 V dalam rangkaian ini: TX-nya tersambung langsung ke ESP32, dan GPIO hanya tahan 3,3 V. DHT22 tanpa modul perlu resistor 10 kΩ dari DATA ke 3,3 V. Semua GND disatukan. Diagram lengkap: [docs/RANGKAIAN.png](docs/RANGKAIAN.png).
 
 > **Bahaya tegangan 220 V.** Terminal AC pada PZEM-004T bertegangan mematikan. Pasang kabel AC hanya saat steker dicabut, tutup terminal dengan kotak isolasi, dan minta pendamping yang paham listrik memeriksanya. Jangan membuka atau menyentuhnya di depan pengunjung.
 
