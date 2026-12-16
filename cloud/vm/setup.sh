@@ -5,7 +5,7 @@ SRC=$1
 export DEBIAN_FRONTEND=noninteractive
 if ! command -v php >/dev/null || ! command -v node >/dev/null || ! command -v psql >/dev/null; then
   apt-get update -q
-  apt-get install -yq --no-install-recommends python3-venv nodejs php-cli php-pgsql php-mbstring php-xml php-curl postgresql-client rsync
+  apt-get install -yq --no-install-recommends python3-venv nodejs php-cli php-pgsql php-mbstring php-xml php-curl postgresql-client rsync jq
 fi
 id init >/dev/null 2>&1 || useradd --system --home-dir /opt/init --shell /usr/sbin/nologin init
 
@@ -28,3 +28,4 @@ install -m 755 "$SRC/cloud/vm/init-artisan" /usr/local/bin/init-artisan
 install -m 644 "$SRC"/cloud/vm/*.service "$SRC"/cloud/vm/*.timer /etc/systemd/system/
 systemctl daemon-reload
 systemctl restart init-secrets
+systemctl enable -q --now init-mqtt init-ai init-penerima init-simulator init-prune.timer

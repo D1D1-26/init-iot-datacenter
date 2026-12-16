@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # Memasang Laravel ke App Service. Jalankan setelah cloud/build.sh.
+#   bash cloud/deploy-web.sh              kode saja
+#   bash cloud/deploy-web.sh --settings   kode dan pengaturan aplikasi (pertama kali, atau jika pengaturan berubah)
 set -euo pipefail
 cd "$(dirname "$0")"
 source ./env.sh
 OUT=../.run/cloud
 kv() { echo "@Microsoft.KeyVault(VaultName=$KV;SecretName=$1)"; }
 
+if [ "${1:-}" = --settings ]; then
 step "Pengaturan aplikasi (rahasia dirujuk ke Key Vault)"
 az webapp config appsettings set -g "$RG" -n "$APP" -o none --settings \
   APP_NAME=INIT APP_ENV=production APP_DEBUG=false APP_URL="$APP_URL" APP_TIMEZONE=UTC APP_LOCALE=id APP_FALLBACK_LOCALE=en \
@@ -21,13 +24,15 @@ az webapp config set -g "$RG" -n "$APP" --startup-file "bash /home/site/wwwroot/
 for p in scm ftp; do
   az resource update -g "$RG" --namespace Microsoft.Web --parent "sites/$APP" --resource-type basicPublishingCredentialsPolicies -n $p --set properties.allow=false -o none
 done
+sleep 90   # perubahan pengaturan me-restart situs; unggahan yang terlalu cepat akan gagal
+fi
 
 step "Mengunggah paket"
 rm -rf "$OUT/webpkg" && mkdir -p "$OUT/webpkg"
 tar --owner=0 --group=0 -czf "$OUT/webpkg/web.tgz" -C "$OUT/src/web" .
 cp web/startup.sh web/nginx.conf "$OUT/webpkg/"
 python -c "import shutil,sys; shutil.make_archive(sys.argv[1], 'zip', sys.argv[2])" "$OUT/webpkg" "$OUT/webpkg"
-curl -s -o /dev/null --retry 10 --retry-delay 6 --retry-all-errors -f "https://$APP.azurewebsites.net/up" || true   # tunggu restart akibat pengaturan baru
-az webapp deploy -g "$RG" -n "$APP" --type zip --src-path "$OUT/webpkg.zip" --clean true --restart true -o none
+az webapp deploy -g "$RG" -n "$APP" --type zip --src-path "$OUT/webpkg.zip" --clean true --restart true --track-status false -o none
+sleep 20
 curl -s -o /dev/null --retry 30 --retry-delay 6 --retry-all-errors -f "$APP_URL/up"
 step "Selesai: $APP_URL"

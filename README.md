@@ -11,6 +11,8 @@ ESP32 (TLS-PSK 8883) ─┐
 Laptop dan HP <─ dashboard (HTTP 8000) <─ Laravel
 ```
 
+Versi cloud berjalan di Azure: lihat [cloud/PANDUAN.md](cloud/PANDUAN.md).
+
 Rincian topik MQTT, isi payload, dan tabel diagnosis ada di [docs/DESAIN.md](docs/DESAIN.md).
 
 ## Menyalakan
@@ -132,7 +134,7 @@ Alarm palsu 0 per node per hari, rata-rata deteksi 19 detik. Angka ini dari **da
 ### Capstone Proyek I
 
 - Alur lengkap dari sensor sampai tindakan teknisi dan umpan balik.
-- 34 tes web dan 15 tes AI.
+- 38 tes web dan 15 tes AI.
 - Menambah node tidak mengubah kode: Node > Tambah node, lalu masukkan kuncinya ke ESP32.
 
 ## Jika ada masalah
@@ -151,12 +153,12 @@ Mengembalikan firmware lama ESP32: tulis `firmware\backup\esp32_sebelum_INIT_202
 
 ## Sebelum membagikan folder ini
 
-Jangan ikut mengirim `web\.env`, `firmware\credentials.json`, `simulator\credentials.json`, `firmware\backup\`, dan `.run\`. Semuanya berisi rahasia atau data lokal, dan sudah tercantum di `.gitignore`.
+Jangan ikut mengirim `web\.env`, `firmware\credentials*.json`, `simulator\credentials.json`, `firmware\backup\`, dan `.run\`. Semuanya berisi rahasia atau data lokal, dan sudah tercantum di `.gitignore`.
 
 ## Yang perlu diperbarui di laporan dan slide
 
 - Interval kirim 3 detik.
 - DHT22 di GPIO 4 dan 27.
-- Basis data PostgreSQL 18, backend Laravel 12, berjalan lokal (belum di Azure).
+- Basis data PostgreSQL 18 dan backend Laravel 12, berjalan di laptop dan di Azure (App Service, VM, Key Vault, VNet).
 - Aplikasi HP berupa halaman web lewat QR, bukan aplikasi Flutter.
 - Hasil evaluasi AI memakai tabel di atas.
