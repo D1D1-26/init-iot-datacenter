@@ -470,11 +470,14 @@ void netTask(void*) {
       if (!pendingBatch.length() && clockReady() && queueCount() > 0) sendBatch();
     }
 
+    // RSSI dibaca di luar critical section: WiFi.RSSI() memakai mutex, dan menunggu mutex saat interrupt mati membuat ESP32 reset
+    int rssi = WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0;
+    int queued = queueCount();
     portENTER_CRITICAL(&mux);
     shared.mqtt = online;
     shared.sdOk = sdOk;
-    shared.queued = queueCount();
-    shared.rssi = WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0;
+    shared.queued = queued;
+    shared.rssi = rssi;
     portEXIT_CRITICAL(&mux);
     vTaskDelay(pdMS_TO_TICKS(20));
   }

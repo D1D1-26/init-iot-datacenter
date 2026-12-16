@@ -1,0 +1,212 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1660 1130" width="1660" height="1130" font-family="Segoe UI, Arial, sans-serif"><title>Rangkaian INIT-NODE-01</title><rect width="1660" height="1130" fill="#fff"/>
+<text x="60" y="54" font-size="32" fill="#1b2430" text-anchor="start" font-weight="700">Rangkaian INIT-NODE-01</text>
+<text x="60" y="86" font-size="19" fill="#55606e" text-anchor="start" font-weight="400">Ikuti tulisan pin di papan. Urutan pin pada papan Anda bisa berbeda dari gambar.</text>
+<path d="M310 235H560" fill="none" stroke="#a16207" stroke-width="5" stroke-linejoin="round"/>
+<path d="M310 445H560" fill="none" stroke="#15803d" stroke-width="5" stroke-linejoin="round"/>
+<path d="M310 695H560" fill="none" stroke="#7e22ce" stroke-width="5" stroke-linejoin="round"/>
+<path d="M310 735H560" fill="none" stroke="#1d4ed8" stroke-width="5" stroke-linejoin="round"/>
+<path d="M820 195H980" fill="none" stroke="#7e22ce" stroke-width="5" stroke-linejoin="round"/>
+<path d="M820 235H980" fill="none" stroke="#1d4ed8" stroke-width="5" stroke-linejoin="round"/>
+<path d="M820 275H980" fill="none" stroke="#15803d" stroke-width="5" stroke-linejoin="round"/>
+<path d="M820 315H980" fill="none" stroke="#a16207" stroke-width="5" stroke-linejoin="round"/>
+<path d="M820 560H980" fill="none" stroke="#15803d" stroke-width="5" stroke-linejoin="round"/>
+<path d="M820 600H980" fill="none" stroke="#1d4ed8" stroke-width="5" stroke-linejoin="round"/>
+<path d="M1140 560H1280" fill="none" stroke="#15803d" stroke-width="5" stroke-linejoin="round"/>
+<path d="M1140 600H1280" fill="none" stroke="#1d4ed8" stroke-width="5" stroke-linejoin="round"/>
+<rect x="90" y="170" width="220" height="130" rx="10" fill="#f4f6f9" stroke="#8a95a3" stroke-width="2"/>
+<text x="200.0" y="136" font-size="22" fill="#1b2430" text-anchor="middle" font-weight="700">DHT22 INLET</text>
+<text x="200.0" y="159" font-size="17" fill="#55606e" text-anchor="middle" font-weight="400">udara dingin masuk</text>
+<rect x="90" y="380" width="220" height="130" rx="10" fill="#f4f6f9" stroke="#8a95a3" stroke-width="2"/>
+<text x="200.0" y="346" font-size="22" fill="#1b2430" text-anchor="middle" font-weight="700">DHT22 OUTLET</text>
+<text x="200.0" y="369" font-size="17" fill="#55606e" text-anchor="middle" font-weight="400">udara panas keluar</text>
+<rect x="90" y="590" width="220" height="170" rx="10" fill="#f4f6f9" stroke="#8a95a3" stroke-width="2"/>
+<text x="200.0" y="556" font-size="22" fill="#1b2430" text-anchor="middle" font-weight="700">OLED SSD1306</text>
+<text x="200.0" y="579" font-size="17" fill="#55606e" text-anchor="middle" font-weight="400">alamat 0x3C</text>
+<circle cx="310" cy="195" r="8" fill="#c2410c" stroke="#fff" stroke-width="2"/>
+<text x="294" y="202" font-size="20" fill="#1b2430" text-anchor="end" font-weight="600">+ / VCC</text>
+<circle cx="310" cy="235" r="8" fill="#a16207" stroke="#fff" stroke-width="2"/>
+<text x="294" y="242" font-size="20" fill="#1b2430" text-anchor="end" font-weight="600">DATA / OUT</text>
+<circle cx="310" cy="275" r="8" fill="#1b2430" stroke="#fff" stroke-width="2"/>
+<text x="294" y="282" font-size="20" fill="#1b2430" text-anchor="end" font-weight="600">− / GND</text>
+<path d="M318 195h24" fill="none" stroke="#c2410c" stroke-width="4" stroke-linejoin="round"/>
+<rect x="342" y="180" width="58" height="30" rx="15" fill="#c2410c"/>
+<text x="371.0" y="201" font-size="17" fill="#fff" text-anchor="middle" font-weight="700">3V3</text>
+<path d="M318 275h24" fill="none" stroke="#1b2430" stroke-width="4" stroke-linejoin="round"/>
+<rect x="342" y="260" width="58" height="30" rx="15" fill="#1b2430"/>
+<text x="371.0" y="281" font-size="17" fill="#fff" text-anchor="middle" font-weight="700">GND</text>
+<circle cx="310" cy="405" r="8" fill="#c2410c" stroke="#fff" stroke-width="2"/>
+<text x="294" y="412" font-size="20" fill="#1b2430" text-anchor="end" font-weight="600">+ / VCC</text>
+<circle cx="310" cy="445" r="8" fill="#15803d" stroke="#fff" stroke-width="2"/>
+<text x="294" y="452" font-size="20" fill="#1b2430" text-anchor="end" font-weight="600">DATA / OUT</text>
+<circle cx="310" cy="485" r="8" fill="#1b2430" stroke="#fff" stroke-width="2"/>
+<text x="294" y="492" font-size="20" fill="#1b2430" text-anchor="end" font-weight="600">− / GND</text>
+<path d="M318 405h24" fill="none" stroke="#c2410c" stroke-width="4" stroke-linejoin="round"/>
+<rect x="342" y="390" width="58" height="30" rx="15" fill="#c2410c"/>
+<text x="371.0" y="411" font-size="17" fill="#fff" text-anchor="middle" font-weight="700">3V3</text>
+<path d="M318 485h24" fill="none" stroke="#1b2430" stroke-width="4" stroke-linejoin="round"/>
+<rect x="342" y="470" width="58" height="30" rx="15" fill="#1b2430"/>
+<text x="371.0" y="491" font-size="17" fill="#fff" text-anchor="middle" font-weight="700">GND</text>
+<circle cx="310" cy="615" r="8" fill="#c2410c" stroke="#fff" stroke-width="2"/>
+<text x="294" y="622" font-size="20" fill="#1b2430" text-anchor="end" font-weight="600">VCC</text>
+<circle cx="310" cy="655" r="8" fill="#1b2430" stroke="#fff" stroke-width="2"/>
+<text x="294" y="662" font-size="20" fill="#1b2430" text-anchor="end" font-weight="600">GND</text>
+<circle cx="310" cy="695" r="8" fill="#7e22ce" stroke="#fff" stroke-width="2"/>
+<text x="294" y="702" font-size="20" fill="#1b2430" text-anchor="end" font-weight="600">SCL</text>
+<circle cx="310" cy="735" r="8" fill="#1d4ed8" stroke="#fff" stroke-width="2"/>
+<text x="294" y="742" font-size="20" fill="#1b2430" text-anchor="end" font-weight="600">SDA</text>
+<path d="M318 615h24" fill="none" stroke="#c2410c" stroke-width="4" stroke-linejoin="round"/>
+<rect x="342" y="600" width="58" height="30" rx="15" fill="#c2410c"/>
+<text x="371.0" y="621" font-size="17" fill="#fff" text-anchor="middle" font-weight="700">3V3</text>
+<path d="M318 655h24" fill="none" stroke="#1b2430" stroke-width="4" stroke-linejoin="round"/>
+<rect x="342" y="640" width="58" height="30" rx="15" fill="#1b2430"/>
+<text x="371.0" y="661" font-size="17" fill="#fff" text-anchor="middle" font-weight="700">GND</text>
+<rect x="560" y="170" width="260" height="590" rx="10" fill="#e8eef7" stroke="#1d4ed8" stroke-width="2"/>
+<text x="690.0" y="136" font-size="22" fill="#1b2430" text-anchor="middle" font-weight="700">ESP32 DevKit</text>
+<text x="690.0" y="159" font-size="17" fill="#55606e" text-anchor="middle" font-weight="400">daya dari USB</text>
+<circle cx="560" cy="235" r="8" fill="#a16207" stroke="#fff" stroke-width="2"/>
+<text x="576" y="242" font-size="20" fill="#1b2430" text-anchor="start" font-weight="600">GPIO 4</text>
+<circle cx="560" cy="445" r="8" fill="#15803d" stroke="#fff" stroke-width="2"/>
+<text x="576" y="452" font-size="20" fill="#1b2430" text-anchor="start" font-weight="600">GPIO 27</text>
+<circle cx="560" cy="695" r="8" fill="#7e22ce" stroke="#fff" stroke-width="2"/>
+<text x="576" y="702" font-size="20" fill="#1b2430" text-anchor="start" font-weight="600">GPIO 22</text>
+<circle cx="560" cy="735" r="8" fill="#1d4ed8" stroke="#fff" stroke-width="2"/>
+<text x="576" y="742" font-size="20" fill="#1b2430" text-anchor="start" font-weight="600">GPIO 21</text>
+<circle cx="560" cy="525" r="8" fill="#c2410c" stroke="#fff" stroke-width="2"/>
+<text x="576" y="532" font-size="20" fill="#1b2430" text-anchor="start" font-weight="600">3V3</text>
+<path d="M552 525h-24" fill="none" stroke="#c2410c" stroke-width="4" stroke-linejoin="round"/>
+<rect x="470" y="510" width="58" height="30" rx="15" fill="#c2410c"/>
+<text x="499.0" y="531" font-size="17" fill="#fff" text-anchor="middle" font-weight="700">3V3</text>
+<circle cx="560" cy="570" r="8" fill="#be123c" stroke="#fff" stroke-width="2"/>
+<text x="576" y="577" font-size="20" fill="#1b2430" text-anchor="start" font-weight="600">VIN / 5V</text>
+<path d="M552 570h-24" fill="none" stroke="#be123c" stroke-width="4" stroke-linejoin="round"/>
+<rect x="470" y="555" width="58" height="30" rx="15" fill="#be123c"/>
+<text x="499.0" y="576" font-size="17" fill="#fff" text-anchor="middle" font-weight="700">5V</text>
+<circle cx="560" cy="615" r="8" fill="#1b2430" stroke="#fff" stroke-width="2"/>
+<text x="576" y="622" font-size="20" fill="#1b2430" text-anchor="start" font-weight="600">GND</text>
+<path d="M552 615h-24" fill="none" stroke="#1b2430" stroke-width="4" stroke-linejoin="round"/>
+<rect x="470" y="600" width="58" height="30" rx="15" fill="#1b2430"/>
+<text x="499.0" y="621" font-size="17" fill="#fff" text-anchor="middle" font-weight="700">GND</text>
+<circle cx="820" cy="195" r="8" fill="#7e22ce" stroke="#fff" stroke-width="2"/>
+<text x="804" y="202" font-size="20" fill="#1b2430" text-anchor="end" font-weight="600">GPIO 5</text>
+<circle cx="820" cy="235" r="8" fill="#1d4ed8" stroke="#fff" stroke-width="2"/>
+<text x="804" y="242" font-size="20" fill="#1b2430" text-anchor="end" font-weight="600">GPIO 18</text>
+<circle cx="820" cy="275" r="8" fill="#15803d" stroke="#fff" stroke-width="2"/>
+<text x="804" y="282" font-size="20" fill="#1b2430" text-anchor="end" font-weight="600">GPIO 23</text>
+<circle cx="820" cy="315" r="8" fill="#a16207" stroke="#fff" stroke-width="2"/>
+<text x="804" y="322" font-size="20" fill="#1b2430" text-anchor="end" font-weight="600">GPIO 19</text>
+<circle cx="820" cy="560" r="8" fill="#15803d" stroke="#fff" stroke-width="2"/>
+<text x="804" y="567" font-size="20" fill="#1b2430" text-anchor="end" font-weight="600">GPIO 16 (RX2)</text>
+<circle cx="820" cy="600" r="8" fill="#1d4ed8" stroke="#fff" stroke-width="2"/>
+<text x="804" y="607" font-size="20" fill="#1b2430" text-anchor="end" font-weight="600">GPIO 17 (TX2)</text>
+<rect x="980" y="170" width="200" height="250" rx="10" fill="#f4f6f9" stroke="#8a95a3" stroke-width="2"/>
+<text x="1080.0" y="136" font-size="22" fill="#1b2430" text-anchor="middle" font-weight="700">Modul MicroSD</text>
+<text x="1080.0" y="159" font-size="17" fill="#55606e" text-anchor="middle" font-weight="400">kartu FAT32</text>
+<circle cx="980" cy="195" r="8" fill="#7e22ce" stroke="#fff" stroke-width="2"/>
+<text x="996" y="202" font-size="20" fill="#1b2430" text-anchor="start" font-weight="600">CS</text>
+<circle cx="980" cy="235" r="8" fill="#1d4ed8" stroke="#fff" stroke-width="2"/>
+<text x="996" y="242" font-size="20" fill="#1b2430" text-anchor="start" font-weight="600">SCK</text>
+<circle cx="980" cy="275" r="8" fill="#15803d" stroke="#fff" stroke-width="2"/>
+<text x="996" y="282" font-size="20" fill="#1b2430" text-anchor="start" font-weight="600">MOSI</text>
+<circle cx="980" cy="315" r="8" fill="#a16207" stroke="#fff" stroke-width="2"/>
+<text x="996" y="322" font-size="20" fill="#1b2430" text-anchor="start" font-weight="600">MISO</text>
+<circle cx="980" cy="355" r="8" fill="#be123c" stroke="#fff" stroke-width="2"/>
+<text x="996" y="362" font-size="20" fill="#1b2430" text-anchor="start" font-weight="600">VCC *</text>
+<path d="M972 355h-24" fill="none" stroke="#be123c" stroke-width="4" stroke-linejoin="round"/>
+<rect x="890" y="340" width="58" height="30" rx="15" fill="#be123c"/>
+<text x="919.0" y="361" font-size="17" fill="#fff" text-anchor="middle" font-weight="700">5V</text>
+<circle cx="980" cy="395" r="8" fill="#1b2430" stroke="#fff" stroke-width="2"/>
+<text x="996" y="402" font-size="20" fill="#1b2430" text-anchor="start" font-weight="600">GND</text>
+<path d="M972 395h-24" fill="none" stroke="#1b2430" stroke-width="4" stroke-linejoin="round"/>
+<rect x="890" y="380" width="58" height="30" rx="15" fill="#1b2430"/>
+<text x="919.0" y="401" font-size="17" fill="#fff" text-anchor="middle" font-weight="700">GND</text>
+<rect x="980" y="495" width="160" height="170" rx="10" fill="#f4f6f9" stroke="#8a95a3" stroke-width="2"/>
+<text x="1060.0" y="461" font-size="22" fill="#1b2430" text-anchor="middle" font-weight="700">Level converter</text>
+<text x="1060.0" y="484" font-size="17" fill="#55606e" text-anchor="middle" font-weight="400">3,3 V ↔ 5 V</text>
+<circle cx="980" cy="560" r="8" fill="#15803d" stroke="#fff" stroke-width="2"/>
+<text x="996" y="567" font-size="20" fill="#1b2430" text-anchor="start" font-weight="600">LV1</text>
+<circle cx="1140" cy="560" r="8" fill="#15803d" stroke="#fff" stroke-width="2"/>
+<text x="1124" y="567" font-size="20" fill="#1b2430" text-anchor="end" font-weight="600">HV1</text>
+<circle cx="980" cy="600" r="8" fill="#1d4ed8" stroke="#fff" stroke-width="2"/>
+<text x="996" y="607" font-size="20" fill="#1b2430" text-anchor="start" font-weight="600">LV2</text>
+<circle cx="1140" cy="600" r="8" fill="#1d4ed8" stroke="#fff" stroke-width="2"/>
+<text x="1124" y="607" font-size="20" fill="#1b2430" text-anchor="end" font-weight="600">HV2</text>
+<circle cx="980" cy="520" r="8" fill="#c2410c" stroke="#fff" stroke-width="2"/>
+<text x="996" y="527" font-size="20" fill="#1b2430" text-anchor="start" font-weight="600">LV</text>
+<path d="M972 520h-24" fill="none" stroke="#c2410c" stroke-width="4" stroke-linejoin="round"/>
+<rect x="890" y="505" width="58" height="30" rx="15" fill="#c2410c"/>
+<text x="919.0" y="526" font-size="17" fill="#fff" text-anchor="middle" font-weight="700">3V3</text>
+<circle cx="1140" cy="520" r="8" fill="#be123c" stroke="#fff" stroke-width="2"/>
+<text x="1124" y="527" font-size="20" fill="#1b2430" text-anchor="end" font-weight="600">HV</text>
+<path d="M1148 520h24" fill="none" stroke="#be123c" stroke-width="4" stroke-linejoin="round"/>
+<rect x="1172" y="505" width="58" height="30" rx="15" fill="#be123c"/>
+<text x="1201.0" y="526" font-size="17" fill="#fff" text-anchor="middle" font-weight="700">5V</text>
+<circle cx="980" cy="640" r="8" fill="#1b2430" stroke="#fff" stroke-width="2"/>
+<text x="996" y="647" font-size="20" fill="#1b2430" text-anchor="start" font-weight="600">GND</text>
+<path d="M972 640h-24" fill="none" stroke="#1b2430" stroke-width="4" stroke-linejoin="round"/>
+<rect x="890" y="625" width="58" height="30" rx="15" fill="#1b2430"/>
+<text x="919.0" y="646" font-size="17" fill="#fff" text-anchor="middle" font-weight="700">GND</text>
+<circle cx="1140" cy="640" r="8" fill="#1b2430" stroke="#fff" stroke-width="2"/>
+<text x="1124" y="647" font-size="20" fill="#1b2430" text-anchor="end" font-weight="600">GND</text>
+<path d="M1148 640h24" fill="none" stroke="#1b2430" stroke-width="4" stroke-linejoin="round"/>
+<rect x="1172" y="625" width="58" height="30" rx="15" fill="#1b2430"/>
+<text x="1201.0" y="646" font-size="17" fill="#fff" text-anchor="middle" font-weight="700">GND</text>
+<rect x="700" y="790" width="920" height="300" rx="14" fill="#fff1f2" stroke="#be123c" stroke-width="3" stroke-dasharray="12 8"/>
+<text x="724" y="826" font-size="22" fill="#9f1239" text-anchor="start" font-weight="700">⚠ 220 V: pasang terakhir, steker dicabut</text>
+<rect x="1280" y="495" width="220" height="220" rx="10" fill="#f4f6f9" stroke="#8a95a3" stroke-width="2"/>
+<text x="1390.0" y="461" font-size="22" fill="#1b2430" text-anchor="middle" font-weight="700">PZEM-004T v3</text>
+<text x="1390.0" y="484" font-size="17" fill="#55606e" text-anchor="middle" font-weight="400">100 A, dengan cincin CT</text>
+<circle cx="1280" cy="520" r="8" fill="#be123c" stroke="#fff" stroke-width="2"/>
+<text x="1296" y="527" font-size="20" fill="#1b2430" text-anchor="start" font-weight="600">5V</text>
+<path d="M1280 520h-14" fill="none" stroke="#be123c" stroke-width="4" stroke-linejoin="round"/>
+<circle cx="1280" cy="560" r="8" fill="#15803d" stroke="#fff" stroke-width="2"/>
+<text x="1296" y="567" font-size="20" fill="#1b2430" text-anchor="start" font-weight="600">TX</text>
+<circle cx="1280" cy="600" r="8" fill="#1d4ed8" stroke="#fff" stroke-width="2"/>
+<text x="1296" y="607" font-size="20" fill="#1b2430" text-anchor="start" font-weight="600">RX</text>
+<circle cx="1280" cy="640" r="8" fill="#1b2430" stroke="#fff" stroke-width="2"/>
+<text x="1296" y="647" font-size="20" fill="#1b2430" text-anchor="start" font-weight="600">GND</text>
+<path d="M1280 640h-14" fill="none" stroke="#1b2430" stroke-width="4" stroke-linejoin="round"/>
+<path d="M1230 520H1272" fill="none" stroke="#be123c" stroke-width="4" stroke-linejoin="round"/>
+<path d="M1230 640H1272" fill="none" stroke="#1b2430" stroke-width="4" stroke-linejoin="round"/>
+<circle cx="1310" cy="715" r="8" fill="#55606e" stroke="#fff" stroke-width="2"/>
+<text x="1310" y="697" font-size="20" fill="#1b2430" text-anchor="middle" font-weight="700">CT</text>
+<circle cx="1350" cy="715" r="8" fill="#55606e" stroke="#fff" stroke-width="2"/>
+<text x="1350" y="697" font-size="20" fill="#1b2430" text-anchor="middle" font-weight="700">CT</text>
+<circle cx="1420" cy="715" r="8" fill="#92400e" stroke="#fff" stroke-width="2"/>
+<text x="1420" y="697" font-size="20" fill="#1b2430" text-anchor="middle" font-weight="700">L</text>
+<circle cx="1470" cy="715" r="8" fill="#0369a1" stroke="#fff" stroke-width="2"/>
+<text x="1470" y="697" font-size="20" fill="#1b2430" text-anchor="middle" font-weight="700">N</text>
+<path d="M900 920H1580" fill="none" stroke="#92400e" stroke-width="6" stroke-linejoin="round"/>
+<path d="M900 1020H1580" fill="none" stroke="#0369a1" stroke-width="6" stroke-linejoin="round"/>
+<path d="M1420 723V920" fill="none" stroke="#92400e" stroke-width="5" stroke-linejoin="round"/>
+<path d="M1470 723V906a14 14 0 0 1 0 28V1020" fill="none" stroke="#0369a1" stroke-width="5" stroke-linejoin="round"/>
+<circle cx="1420" cy="920" r="9" fill="#92400e"/>
+<circle cx="1470" cy="1020" r="9" fill="#0369a1"/>
+<ellipse cx="1330" cy="920" rx="20" ry="36" fill="none" stroke="#55606e" stroke-width="11"/>
+<path d="M1310 723V850L1322 886" fill="none" stroke="#55606e" stroke-width="4" stroke-linejoin="round"/>
+<path d="M1350 723V850L1338 886" fill="none" stroke="#55606e" stroke-width="4" stroke-linejoin="round"/>
+<path d="M1300 920H1330" fill="none" stroke="#92400e" stroke-width="6" stroke-linejoin="round"/>
+<text x="1290" y="960" font-size="19" fill="#1b2430" text-anchor="end" font-weight="600">Cincin CT: hanya kabel L</text>
+<rect x="740" y="880" width="160" height="180" rx="10" fill="#fff" stroke="#8a95a3" stroke-width="2"/>
+<text x="820" y="962" font-size="21" fill="#1b2430" text-anchor="middle" font-weight="700">Beban uji</text>
+<text x="820" y="990" font-size="18" fill="#55606e" text-anchor="middle" font-weight="400">lampu / kipas</text>
+<rect x="1510" y="898" width="56" height="44" rx="6" fill="#fff" stroke="#92400e" stroke-width="3"/>
+<text x="1538" y="927" font-size="18" fill="#1b2430" text-anchor="middle" font-weight="700">MCB</text>
+<rect x="1580" y="880" width="30" height="180" rx="6" fill="#fff" stroke="#8a95a3" stroke-width="2"/>
+<text transform="translate(1602 970) rotate(-90)" font-size="18" font-weight="700" text-anchor="middle" fill="#1b2430">Steker</text>
+<text x="920" y="906" font-size="19" fill="#92400e" text-anchor="start" font-weight="700">L (fasa)</text>
+<text x="920" y="1006" font-size="19" fill="#0369a1" text-anchor="start" font-weight="700">N (netral)</text>
+<text x="724" y="854" font-size="18" fill="#9f1239" text-anchor="start" font-weight="400">Terminal L dan N di papan PZEM ikut bertegangan.</text>
+<text x="60" y="826" font-size="22" fill="#1b2430" text-anchor="start" font-weight="700">Label warna = jalur daya di breadboard</text>
+<rect x="60" y="847" width="58" height="30" rx="15" fill="#c2410c"/>
+<text x="89" y="868" font-size="17" fill="#fff" text-anchor="middle" font-weight="700">3V3</text>
+<text x="134" y="869" font-size="19" fill="#1b2430" text-anchor="start" font-weight="400">DHT22 ×2, OLED, sisi LV converter</text>
+<rect x="60" y="889" width="58" height="30" rx="15" fill="#be123c"/>
+<text x="89" y="910" font-size="17" fill="#fff" text-anchor="middle" font-weight="700">5V</text>
+<text x="134" y="911" font-size="19" fill="#1b2430" text-anchor="start" font-weight="400">MicroSD *, sisi HV converter, PZEM</text>
+<rect x="60" y="931" width="58" height="30" rx="15" fill="#1b2430"/>
+<text x="89" y="952" font-size="17" fill="#fff" text-anchor="middle" font-weight="700">GND</text>
+<text x="134" y="953" font-size="19" fill="#1b2430" text-anchor="start" font-weight="400">semua GND jadi satu</text>
+<text x="60" y="1000" font-size="18" fill="#55606e" text-anchor="start" font-weight="400">DHT22 polos 4 kaki: resistor 10 kΩ dari DATA ke 3V3.</text>
+<text x="60" y="1030" font-size="18" fill="#55606e" text-anchor="start" font-weight="400">Modul DHT22 3 kaki sudah punya resistor.</text>
+<text x="60" y="1060" font-size="18" fill="#55606e" text-anchor="start" font-weight="400">* MicroSD kecil tanpa chip regulator: pakai 3V3, bukan 5V.</text>
+</svg>
