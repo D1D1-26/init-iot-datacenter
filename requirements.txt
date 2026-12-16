@@ -1,0 +1,11 @@
+# Layanan AI, simulator, dan alat USB
+fastapi==0.168.1
+uvicorn==0.57.0
+numpy==2.5.5
+scikit-learn==1.9.1
+joblib==1.6.0
+paho-mqtt==2.2.0
+pyserial==3.5
+# Hanya untuk tes
+httpx==0.29.0
+pytest==9.2.0

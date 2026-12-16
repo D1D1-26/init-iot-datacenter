@@ -1,0 +1,35 @@
+# Rahasia
+.env
+.env.*
+!.env.example
+credentials.json
+credentials.*.json
+secrets.h
+auth.json
+*.pem
+*.key
+*.pfx
+*.p12
+*.psk
+id_rsa*
+id_ed25519*
+
+# Hasil unduhan dan build
+.venv/
+vendor/
+node_modules/
+__pycache__/
+.pytest_cache/
+.phpunit.result.cache
+build/
+.run/
+*.log
+
+# Data lokal dan berkas besar
+firmware/backup/
+Model/prototype-anomali.zip
+Model/prototype-anomali/models/
+*.docx
+*.pptx
+~$*
+.DS_Store

@@ -1,0 +1,210 @@
+@import '@fontsource/barlow/400.css';
+@import '@fontsource/barlow/500.css';
+@import '@fontsource/barlow/600.css';
+@import '@fontsource/barlow-condensed/500.css';
+@import '@fontsource/barlow-condensed/600.css';
+@import 'tailwindcss';
+
+@plugin 'tailwindcss-animate';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+    --font-sans: 'Barlow', ui-sans-serif, system-ui, sans-serif;
+    --font-display: 'Barlow Condensed', 'Barlow', ui-sans-serif, sans-serif;
+
+    --radius-lg: var(--radius);
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-sm: calc(var(--radius) - 4px);
+
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+
+    --color-destructive: var(--destructive);
+    --color-destructive-foreground: var(--destructive-foreground);
+
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+
+    --color-chart-1: var(--chart-1);
+    --color-chart-2: var(--chart-2);
+    --color-chart-3: var(--chart-3);
+    --color-chart-4: var(--chart-4);
+    --color-chart-5: var(--chart-5);
+
+    --color-sidebar: var(--sidebar-background);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-ring: var(--sidebar-ring);
+
+    --color-good: var(--good);
+    --color-good-soft: var(--good-soft);
+    --color-good-ink: var(--good-ink);
+    --color-warn: var(--warn);
+    --color-warn-soft: var(--warn-soft);
+    --color-warn-ink: var(--warn-ink);
+    --color-crit: var(--crit);
+    --color-crit-soft: var(--crit-soft);
+    --color-crit-ink: var(--crit-ink);
+}
+
+/*
+  The default border color has changed to `currentColor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+    *,
+    ::after,
+    ::before,
+    ::backdrop,
+    ::file-selector-button {
+        border-color: var(--color-gray-200, currentColor);
+    }
+}
+
+:root {
+    --background: #eef2f4;
+    --foreground: #13202b;
+    --card: #ffffff;
+    --card-foreground: #13202b;
+    --popover: #ffffff;
+    --popover-foreground: #13202b;
+    --primary: #17496b;
+    --primary-foreground: #ffffff;
+    --secondary: #e3e9ed;
+    --secondary-foreground: #13202b;
+    --muted: #e8edf0;
+    --muted-foreground: #51626f;
+    --accent: #e3e9ed;
+    --accent-foreground: #13202b;
+    --destructive: #c42f30;
+    --destructive-foreground: #ffffff;
+    --border: #d3dce2;
+    --input: #b9c6cf;
+    --ring: #257de0;
+    --radius: 0.375rem;
+    --sidebar-background: #13202b;
+    --sidebar-foreground: #b6c4cf;
+    --sidebar-primary: #ffffff;
+    --sidebar-primary-foreground: #13202b;
+    --sidebar-accent: #22323f;
+    --sidebar-accent-foreground: #ffffff;
+    --sidebar-border: #263745;
+    --sidebar-ring: #338ced;
+
+    --good: #0aac23;
+    --good-soft: #dff3e3;
+    --good-ink: #0b5c1a;
+    --warn: #fbb315;
+    --warn-soft: #fdeec8;
+    --warn-ink: #6b4700;
+    --crit: #c42f30;
+    --crit-soft: #fbe3e2;
+    --crit-ink: #8f1c1d;
+
+    --series-1: #257de0;
+    --series-2: #f47230;
+    --series-3: #00b894;
+    --series-4: #f2a600;
+    --series-5: #ee7fac;
+    --series-6: #008a17;
+    --series-7: #6a4ce2;
+    --series-8: #ec4647;
+}
+
+.dark {
+    --background: #0d151c;
+    --foreground: #e5edf2;
+    --card: #151f28;
+    --card-foreground: #e5edf2;
+    --popover: #1a2630;
+    --popover-foreground: #e5edf2;
+    --primary: #8cc4ef;
+    --primary-foreground: #0d151c;
+    --secondary: #22303b;
+    --secondary-foreground: #e5edf2;
+    --muted: #1d2933;
+    --muted-foreground: #98a9b6;
+    --accent: #22303b;
+    --accent-foreground: #e5edf2;
+    --destructive: #dc3c3d;
+    --destructive-foreground: #ffffff;
+    --border: #273540;
+    --input: #3a4b58;
+    --ring: #338ced;
+    --sidebar-background: #0a1117;
+    --sidebar-foreground: #98a9b6;
+    --sidebar-primary: #ffffff;
+    --sidebar-primary-foreground: #0d151c;
+    --sidebar-accent: #1a2630;
+    --sidebar-accent-foreground: #ffffff;
+    --sidebar-border: #1f2c36;
+    --sidebar-ring: #338ced;
+
+    --good: #0aac23;
+    --good-soft: #12351b;
+    --good-ink: #8ee39c;
+    --warn: #fbb315;
+    --warn-soft: #3d2f0c;
+    --warn-ink: #ffd67a;
+    --crit: #cf3536;
+    --crit-soft: #42191a;
+    --crit-ink: #ffb0ae;
+
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --series-4: #d28e05;
+    --series-5: #e24d8b;
+    --series-6: #0aac23;
+    --series-7: #9887ef;
+    --series-8: #eb6263;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    ::after,
+    ::before {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+@layer base {
+    * {
+        @apply border-border;
+    }
+
+    body {
+        @apply bg-background text-foreground;
+    }
+}

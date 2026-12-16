@@ -1,0 +1,6 @@
+# Library Arduino yang dipakai sketch.ino (Wokwi memasangnya otomatis)
+PubSubClient
+ArduinoJson
+OneWire
+DallasTemperature
+LiquidCrystal I2C

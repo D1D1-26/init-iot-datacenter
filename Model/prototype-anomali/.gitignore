@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+# Model berukuran besar (±37 MB) dan bisa dibuat ulang dengan: python train.py
+models/
+# Data simulasi bisa dibuat ulang dengan: python simulate_data.py
+data/*.csv
+results/*.csv

@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "author": "Kelompok INIT",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    { "type": "wokwi-ds18b20", "id": "inlet", "top": -125, "left": -200, "attrs": { "temperature": "21.6" } },
+    { "type": "wokwi-ds18b20", "id": "outlet", "top": -125, "left": -90, "attrs": { "temperature": "31.5" } },
+    { "type": "wokwi-resistor", "id": "r_in", "top": -40, "left": -230, "rotate": 90, "attrs": { "value": "4700" } },
+    { "type": "wokwi-resistor", "id": "r_out", "top": -40, "left": -120, "rotate": 90, "attrs": { "value": "4700" } },
+    { "type": "wokwi-potentiometer", "id": "pot", "top": 150, "left": -230, "attrs": {} },
+    { "type": "wokwi-pushbutton", "id": "btn", "top": 260, "left": -230, "attrs": { "color": "blue", "label": "Sensor macet" } },
+    { "type": "wokwi-led", "id": "led_g", "top": 20, "left": 200, "attrs": { "color": "green", "label": "NORMAL" } },
+    { "type": "wokwi-led", "id": "led_y", "top": 20, "left": 250, "attrs": { "color": "yellow", "label": "WARNING" } },
+    { "type": "wokwi-led", "id": "led_r", "top": 20, "left": 300, "attrs": { "color": "red", "label": "CRITICAL" } },
+    { "type": "wokwi-resistor", "id": "r_g", "top": 110, "left": 195, "rotate": 90, "attrs": { "value": "220" } },
+    { "type": "wokwi-resistor", "id": "r_y", "top": 110, "left": 245, "rotate": 90, "attrs": { "value": "220" } },
+    { "type": "wokwi-resistor", "id": "r_r", "top": 110, "left": 295, "rotate": 90, "attrs": { "value": "220" } },
+    { "type": "wokwi-lcd2004", "id": "lcd", "top": 200, "left": 150, "attrs": { "pins": "i2c" } }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+
+    [ "inlet:VCC", "esp:3V3", "red", [] ],
+    [ "inlet:GND", "esp:GND.1", "black", [] ],
+    [ "inlet:DQ", "esp:18", "green", [] ],
+    [ "r_in:1", "inlet:DQ", "green", [] ],
+    [ "r_in:2", "esp:3V3", "red", [] ],
+
+    [ "outlet:VCC", "esp:3V3", "red", [] ],
+    [ "outlet:GND", "esp:GND.1", "black", [] ],
+    [ "outlet:DQ", "esp:19", "orange", [] ],
+    [ "r_out:1", "outlet:DQ", "orange", [] ],
+    [ "r_out:2", "esp:3V3", "red", [] ],
+
+    [ "pot:VCC", "esp:3V3", "red", [] ],
+    [ "pot:GND", "esp:GND.1", "black", [] ],
+    [ "pot:SIG", "esp:34", "blue", [] ],
+
+    [ "btn:1.l", "esp:27", "blue", [] ],
+    [ "btn:2.l", "esp:GND.1", "black", [] ],
+
+    [ "led_g:A", "esp:25", "green", [] ],
+    [ "led_g:C", "r_g:1", "black", [] ],
+    [ "r_g:2", "esp:GND.2", "black", [] ],
+    [ "led_y:A", "esp:26", "yellow", [] ],
+    [ "led_y:C", "r_y:1", "black", [] ],
+    [ "r_y:2", "esp:GND.2", "black", [] ],
+    [ "led_r:A", "esp:14", "red", [] ],
+    [ "led_r:C", "r_r:1", "black", [] ],
+    [ "r_r:2", "esp:GND.2", "black", [] ],
+
+    [ "lcd:VCC", "esp:5V", "red", [] ],
+    [ "lcd:GND", "esp:GND.2", "black", [] ],
+    [ "lcd:SDA", "esp:21", "purple", [] ],
+    [ "lcd:SCL", "esp:22", "gray", [] ]
+  ],
+  "dependencies": {}
+}
