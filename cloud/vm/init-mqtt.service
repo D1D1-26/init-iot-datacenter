@@ -1,0 +1,22 @@
+[Unit]
+Description=INIT: broker MQTT (8883 TLS-PSK)
+Requires=init-secrets.service
+After=init-secrets.service network-online.target 
+StartLimitIntervalSec=0
+
+[Service]
+User=init
+WorkingDirectory=/opt/init/broker
+EnvironmentFile=/etc/init/cloud.env
+EnvironmentFile=/run/init/broker.env
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=3
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+MemoryMax=300M
+
+[Install]
+WantedBy=multi-user.target

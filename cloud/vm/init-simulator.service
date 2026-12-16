@@ -1,0 +1,22 @@
+[Unit]
+Description=INIT: 3 node simulasi
+Requires=init-secrets.service
+After=init-secrets.service network-online.target init-mqtt.service
+StartLimitIntervalSec=0
+
+[Service]
+User=init
+WorkingDirectory=/opt/init/simulator
+EnvironmentFile=/etc/init/cloud.env
+Environment=SIM_CREDENTIALS=/run/init/simulator.json PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/init/.venv/bin/python simulator.py
+Restart=always
+RestartSec=3
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+MemoryMax=400M
+
+[Install]
+WantedBy=multi-user.target

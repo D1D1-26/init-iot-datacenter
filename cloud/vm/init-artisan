@@ -1,0 +1,5 @@
+#!/bin/bash
+# Menjalankan perintah Laravel di VM dengan pengaturan cloud.  Contoh: sudo init-artisan migrate:status
+[ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+set -a; . /etc/init/cloud.env; . /run/init/web.env; set +a
+cd /opt/init/web && exec runuser -u init -- php artisan "$@"

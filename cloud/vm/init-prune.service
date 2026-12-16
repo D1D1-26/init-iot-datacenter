@@ -1,0 +1,8 @@
+[Unit]
+Description=INIT: hapus telemetri lama
+Requires=init-secrets.service
+After=init-secrets.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/init-artisan telemetry:prune --days=14

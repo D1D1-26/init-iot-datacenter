@@ -1,0 +1,23 @@
+[Unit]
+Description=INIT: penerima MQTT Laravel
+Requires=init-secrets.service
+After=init-secrets.service network-online.target init-mqtt.service init-ai.service
+StartLimitIntervalSec=0
+
+[Service]
+User=init
+WorkingDirectory=/opt/init/web
+EnvironmentFile=/etc/init/cloud.env
+EnvironmentFile=/run/init/web.env
+ExecStart=/usr/bin/php artisan mqtt:listen
+Restart=always
+RestartSec=3
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/opt/init/web/storage /opt/init/web/bootstrap/cache
+MemoryMax=300M
+
+[Install]
+WantedBy=multi-user.target
