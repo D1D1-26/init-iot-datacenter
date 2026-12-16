@@ -2,7 +2,7 @@
 # Dijalankan App Service tiap kontainer menyala. Aplikasi dibuka ke disk lokal karena /home adalah disk jaringan yang lambat.
 set -e
 rm -rf /var/www/init && mkdir -p /var/www/init
-tar -xzf /home/site/wwwroot/web.tgz -C /var/www/init
+tar --no-same-owner -xzf /home/site/wwwroot/web.tgz -C /var/www/init
 cd /var/www/init
 mkdir -p storage/framework/{cache/data,sessions,views} storage/logs bootstrap/cache
 php artisan config:cache
@@ -15,3 +15,4 @@ printf '[www]\npm = dynamic\npm.max_children = 6\npm.start_servers = 2\npm.min_s
 
 cp /home/site/wwwroot/nginx.conf /etc/nginx/sites-available/default
 service nginx reload || service nginx restart
+php artisan init:check || true   # hasilnya terlihat di log App Service

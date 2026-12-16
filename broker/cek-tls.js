@@ -1,14 +1,16 @@
 'use strict'
-// Memeriksa jalur TLS-PSK 8883 memakai kunci ESP32. Jalankan: node cek-tls.js
+// Memeriksa jalur TLS-PSK 8883 memakai kunci ESP32. Jalankan: node cek-tls.js [--cloud]
 const tls = require('node:tls')
 const crypto = require('node:crypto')
-const cred = require('../firmware/credentials.json')
+const cloud = process.argv.includes('--cloud')
+const cred = require(cloud ? '../firmware/credentials.cloud.json' : '../firmware/credentials.json')
+const host = cloud ? cred.broker : '127.0.0.1'
 const psk = crypto.createHash('sha256').update(cred.api_key).digest()
 
 function attempt (name, identity, key) {
   return new Promise((resolve) => {
     const s = tls.connect({
-      host: '127.0.0.1',
+      host,
       port: 8883,
       ciphers: 'PSK',
       minVersion: 'TLSv1.2',

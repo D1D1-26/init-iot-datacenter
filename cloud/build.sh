@@ -12,5 +12,5 @@ git archive HEAD ai-service broker simulator web cloud requirements.txt | tar -x
 cp -r web/public/build "$OUT/src/web/public/"
 (cd "$OUT/src/web" && rm -rf tests && composer install --no-dev --optimize-autoloader --no-interaction --quiet)
 (cd "$OUT/src/broker" && npm ci --omit=dev --silent)
-tar -czf "$OUT/init.tgz" -C "$OUT/src" .
+tar --owner=0 --group=0 -czf "$OUT/init.tgz" -C "$OUT/src" .
 echo "$(git rev-parse --short HEAD) -> $OUT/init.tgz ($(du -h "$OUT/init.tgz" | cut -f1))"

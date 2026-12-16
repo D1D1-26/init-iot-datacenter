@@ -24,8 +24,10 @@ done
 
 step "Mengunggah paket"
 rm -rf "$OUT/webpkg" && mkdir -p "$OUT/webpkg"
-tar -czf "$OUT/webpkg/web.tgz" -C "$OUT/src/web" .
+tar --owner=0 --group=0 -czf "$OUT/webpkg/web.tgz" -C "$OUT/src/web" .
 cp web/startup.sh web/nginx.conf "$OUT/webpkg/"
 python -c "import shutil,sys; shutil.make_archive(sys.argv[1], 'zip', sys.argv[2])" "$OUT/webpkg" "$OUT/webpkg"
+curl -s -o /dev/null --retry 10 --retry-delay 6 --retry-all-errors -f "https://$APP.azurewebsites.net/up" || true   # tunggu restart akibat pengaturan baru
 az webapp deploy -g "$RG" -n "$APP" --type zip --src-path "$OUT/webpkg.zip" --clean true --restart true -o none
+curl -s -o /dev/null --retry 30 --retry-delay 6 --retry-all-errors -f "$APP_URL/up"
 step "Selesai: $APP_URL"
