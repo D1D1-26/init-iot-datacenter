@@ -37,7 +37,7 @@ Buka `http://localhost:8000`. Alamat untuk HP ditampilkan oleh `start.ps1`.
 
 ## Memasang ESP32
 
-Firmware sudah terpasang di board, lengkap dengan node ID dan API key. Yang belum: sensor dan Wi-Fi.
+Firmware sudah terpasang di board, lengkap dengan node ID dan API key. Langkah berikutnya: sambungkan sensor, lalu isi Wi-Fi.
 
 ### 1. Sambungkan sensor (ESP32 dalam keadaan mati)
 
@@ -83,70 +83,11 @@ Tambahkan `--node`. Port COM dicari otomatis dari node ID yang tersimpan di ESP3
 
 ### Jika jaringan atau IP laptop berubah
 
-Wajib dilakukan di lokasi Expo:
-
 ```powershell
 .\.venv\Scripts\python.exe firmware\serial_bridge.py --setup
 ```
 
 Lalu jalankan `--wifi` jika nama Wi-Fi juga berganti.
-
-## Alur demo
-
-Waktu deteksi di bawah diukur satu kali di laptop ini pada 16 Desember 2026.
-
-1. **Ringkasan.** Tunjukkan empat node. Tiga berlabel SIMULASI, satu ESP32 asli.
-2. **Padam satu ruangan.** Simulator > Server Core B > Listrik padam. Muncul ±1 detik sebagai "padam di ruangan ini saja", dengan saran memeriksa MCB.
-3. **Padam total.** Pilih ketiga node > Listrik padam. Muncul ±4 detik sebagai padam total, dengan saran menghubungi PLN. Inilah gunanya membandingkan antar node.
-4. **Server mati, listrik normal.** Server Distribusi Laboratorium > Server mati (±8 detik). Tegangan normal tetapi beban hilang, jadi penyebabnya bukan listrik.
-5. **Kipas tersumbat.** Server Distribusi Akademik > Kipas tersumbat (±10 detik). Suhu masih di bawah batas, tetapi sistem mengenali panas per kW yang tidak wajar.
-6. **Jaringan putus.** Jalankan skenario Jaringan putus, tunggu ±16 detik sampai Offline, lalu kembalikan ke normal. Data selama putus masuk tanpa celah.
-7. **HP teknisi.** Node > QR, pindai dengan HP di Wi-Fi yang sama, masuk sebagai teknisi, tekan "Saya tangani", lalu beri umpan balik Benar atau Alarm palsu.
-8. **Node asli.** Tiupkan udara hangat ke DHT22 inlet.
-
-Tekan "Kembalikan semua ke normal" di antara langkah. Pemulihan listrik ±15 detik, pemulihan suhu bisa 2 sampai 3 menit.
-
-## Bahan jawaban per mata kuliah
-
-### Internet of Things
-
-- MQTT dengan topik per node, pesan *last will*, dan QoS 1 untuk perintah.
-- Firmware memakai dua inti ESP32: satu membaca sensor, satu mengurus jaringan.
-- Saat jaringan putus, data masuk antrean MicroSD, dan baru dihapus setelah server membalas. Tanpa MicroSD, cadangannya 600 data (±30 menit) di RAM, yang hilang jika ESP32 mati. MicroSD yang gagal dicoba lagi tiap 2 menit.
-- PZEM mendapat daya komunikasi dari AC. Sensor yang tadinya terbaca lalu diam menandakan listrik padam.
-
-### Peretasan Beretika
-
-```powershell
-.\.venv\Scripts\python.exe security\serang.py
-```
-
-Skrip menjalankan 16 serangan ke sistem sendiri, dan targetnya dikunci ke `127.0.0.1`. Hasil 16 Desember 2026: 16 ditahan. Buka halaman Keamanan sesudahnya untuk melihat catatannya. Salah satu skenario memakai kunci node yang "bocor", untuk menunjukkan bahwa satu node bocor tidak bisa menyentuh node lain.
-
-Batas yang perlu diakui jika ditanya:
-
-- Dashboard memakai HTTP, bukan HTTPS. Di jaringan bersama, sesi login bisa disadap. Pakai hotspot sendiri saat demo.
-- API key tersimpan di flash ESP32 tanpa enkripsi flash, jadi bisa dibaca orang yang memegang board.
-- 16 skenario ini bukan pengganti audit keamanan.
-
-### Penerapan Kecerdasan Buatan
-
-Penilaian berlapis: aturan batas aman, z-score terhadap kebiasaan tiap node, Isolation Forest, lalu korelasi antar node.
-
-| Lapisan (data simulasi, 180 gangguan) | Terdeteksi | Diagnosis benar |
-|---|---|---|
-| Aturan saja | 86 | 86 |
-| Aturan + z-score | 180 | 180 |
-| Aturan + Isolation Forest | 138 | 137 |
-| Gabungan semua | 180 | 180 |
-
-Alarm palsu 0 per node per hari, rata-rata deteksi 19 detik. Angka ini dari **data simulasi**, bukan akurasi di lapangan. Pada data ini Isolation Forest tidak menambah deteksi di atas z-score. Ia dipertahankan untuk pola gabungan yang belum dikenal, dan manfaatnya baru bisa dinilai dengan data nyata. Rinciannya ada di [ai-service/results/evaluasi.md](ai-service/results/evaluasi.md).
-
-### Capstone Proyek I
-
-- Alur lengkap dari sensor sampai tindakan teknisi dan umpan balik.
-- 47 tes web dan 18 tes AI.
-- Menambah node tidak mengubah kode: Node > Tambah node, lalu masukkan kuncinya ke ESP32.
 
 ## Jika ada masalah
 
@@ -156,20 +97,6 @@ Alarm palsu 0 per node per hari, rata-rata deteksi 19 detik. Angka ini dari **da
 | ESP32 tidak tersambung broker | IP laptop berubah, jalankan `--setup` |
 | HP atau ESP32 tidak bisa menjangkau laptop | Pastikan di Wi-Fi yang sama. Wi-Fi kampus sering memblokir antar perangkat, jadi pakai hotspot. Jika Windows Firewall menyala, izinkan port 8000 dan 8883 |
 | Wi-Fi gagal total | `.\start.ps1 -Usb` |
-| Node asli selalu "suhu tinggi" | Ruang Expo bisa lebih hangat dari 27 °C. Naikkan batas lewat Node > Ubah |
+| Node asli selalu "suhu tinggi" | Ruangan bisa lebih hangat dari 27 °C. Naikkan batas lewat Node > Ubah |
 | `Port ... sudah dipakai` | Tutup program di port itu, atau jalankan `.\stop.ps1` |
 | Layanan tidak menyala | Lihat berkas `.err.log` di folder `.run` |
-
-Mengembalikan firmware lama ESP32: tulis `firmware\backup\esp32_sebelum_INIT_2026-12-16.bin` ke alamat `0x0` dengan esptool.
-
-## Sebelum membagikan folder ini
-
-Jangan ikut mengirim `web\.env`, `firmware\credentials*.json`, `simulator\credentials.json`, `firmware\backup\`, dan `.run\`. Semuanya berisi rahasia atau data lokal, dan sudah tercantum di `.gitignore`.
-
-## Yang perlu diperbarui di laporan dan slide
-
-- Interval kirim awal 3 detik, bisa diubah 2–30 detik per node lewat Node > Ubah.
-- DHT22 di GPIO 4 dan 27.
-- Basis data PostgreSQL 18 dan backend Laravel 12, berjalan di laptop dan di Azure (App Service, VM, Key Vault, VNet).
-- Aplikasi HP berupa halaman web lewat QR, bukan aplikasi Flutter.
-- Hasil evaluasi AI memakai tabel di atas.

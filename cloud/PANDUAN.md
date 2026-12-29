@@ -30,7 +30,7 @@ Akunnya `admin@init.local` dan `teknisi@init.local`. Password cloud berbeda dari
 az keyvault secret show --vault-name kv-init-iot-dc -n admin-password --query value -o tsv
 ```
 
-Untuk teknisi, ganti `admin-password` dengan `tech-password`. Jangan jalankan perintah ini saat layar sedang dibagikan.
+Untuk teknisi, ganti `admin-password` dengan `tech-password`.
 
 ## Masuk ke VM
 
@@ -128,9 +128,3 @@ Alamat dasarnya `https://init-iot-dc.azurewebsites.net/api/v1`.
 | Keluar | `POST /auth/logout` |
 
 Token berlaku 30 hari dan dicabut saat password diganti. Aplikasi native tidak terkena CORS. Untuk aplikasi berbasis WebView atau browser dari alamat lain, tambahkan alamatnya ke `CORS_ALLOWED_ORIGINS`.
-
-## Aturan penting
-
-- `psq-bt-apps` dipakai aplikasi produksi. INIT hanya boleh memakai akun `init_app` (maksimal 10 koneksi) dan database `db_init_iot`.
-- Telemetri dan log keamanan lebih tua dari 14 hari dihapus otomatis tiap hari.
-- `security/serang.py` dikunci ke `127.0.0.1`. Jangan diarahkan ke Azure.

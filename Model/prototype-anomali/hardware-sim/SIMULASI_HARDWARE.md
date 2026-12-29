@@ -2,9 +2,7 @@
 
 Panduan ini mensimulasikan **node sensor satu rak data center** di [Wokwi](https://wokwi.com) (simulator ESP32 gratis di browser), lalu menghubungkannya ke **API deteksi anomali** yang berjalan di laptop.
 
-Dokumen ini bisa dipakai dengan dua cara:
-- **Manual**: ikuti Bagian 1–4.
-- **Lewat Claude dengan akses browser**: berikan file ini ke Claude, lalu minta *"ikuti Bagian 5"*.
+Ikuti Bagian 1–4 untuk menjalankannya.
 
 > ✅ **Sudah diuji** pada 8 Des 2026: ESP32 di Wokwi → MQTT → jembatan → API → status kembali ke ESP32. LED hijau menyala saat normal, LED kuning saat suhu outlet dinaikkan ke 35°C (alasan dari server: *"Panas per kW (ΔT/kW) 3.81 °C/kW, lebih tinggi dari normal"*).
 
@@ -16,10 +14,9 @@ Dokumen ini bisa dipakai dengan dua cara:
 2. [Persiapan di laptop (API + jembatan MQTT)](#2-persiapan-di-laptop-api--jembatan-mqtt)
 3. [Membuat proyek di Wokwi](#3-membuat-proyek-di-wokwi)
 4. [Skenario uji](#4-skenario-uji)
-5. [Instruksi untuk Claude (akses browser)](#5-instruksi-untuk-claude-akses-browser)
-6. [Troubleshooting](#6-troubleshooting)
-7. [Dari simulasi ke alat asli](#7-dari-simulasi-ke-alat-asli)
-8. [Lampiran: kode lengkap](#8-lampiran-kode-lengkap)
+5. [Troubleshooting](#5-troubleshooting)
+6. [Dari simulasi ke alat asli](#6-dari-simulasi-ke-alat-asli)
+7. [Lampiran: kode lengkap](#7-lampiran-kode-lengkap)
 
 ---
 
@@ -92,13 +89,13 @@ Jika berhasil, akan muncul:
 ## 3. Membuat proyek di Wokwi
 
 1. Buka **https://wokwi.com/projects/new/esp32**
-2. Tab **`sketch.ino`**: hapus semua isinya, tempel kode dari [Lampiran 8.1](#81-sketchino).
+2. Tab **`sketch.ino`**: hapus semua isinya, tempel kode dari [Lampiran 7.1](#71-sketchino).
    Lalu ubah baris berikut menjadi kode unik Anda:
    ```cpp
    const char*    TOPIC_PREFIX = "init-dc/GANTI-KODE-UNIK";
    ```
-3. Tab **`diagram.json`**: hapus semua isinya, tempel kode dari [Lampiran 8.2](#82-diagramjson). Rangkaian akan langsung muncul di panel kanan.
-4. **Library**: klik panah ▾ di sebelah tab → **New file…** → beri nama `libraries.txt` → tempel isi [Lampiran 8.3](#83-librariestxt).
+3. Tab **`diagram.json`**: hapus semua isinya, tempel kode dari [Lampiran 7.2](#72-diagramjson). Rangkaian akan langsung muncul di panel kanan.
+4. **Library**: klik panah ▾ di sebelah tab → **New file…** → beri nama `libraries.txt` → tempel isi [Lampiran 7.3](#73-librariestxt).
    (Bisa juga lewat tab **Library Manager** → tombol **+** → cari dan klik setiap library.)
 5. Klik tombol hijau **▶ (Start the simulation)**.
    - Tanpa login, kompilasi masuk antrean ±1–2 menit. Ini normal.
@@ -133,51 +130,7 @@ Saat simulasi berjalan, **klik sensor DS18B20** untuk memunculkan slider suhu, d
 
 ---
 
-## 5. Instruksi untuk Claude (akses browser)
-
-> Bagian ini ditulis untuk Claude yang punya akses ke browser pengguna (misalnya Claude in Chrome). Pengguna yang menjalankan langkah di laptop (Bagian 2). Claude mengerjakan bagian Wokwi.
-
-**Tugas:** buat proyek Wokwi dari Lampiran 8, jalankan, lalu uji skenario di Bagian 4. Laporkan hasilnya ke pengguna.
-
-**Batasan:**
-- Jangan login, jangan membuat akun, dan jangan klik tombol berbayar ("Upgrade", "Wokwi Plans").
-- Jangan klik **SHARE** atau **SAVE** tanpa persetujuan pengguna.
-- Tanyakan dulu ke pengguna **kode unik `TOPIC_PREFIX`** yang dipakai jembatannya, lalu pakai kode yang sama persis di `sketch.ino`.
-
-**Langkah:**
-
-1. Buka `https://wokwi.com/projects/new/esp32` di tab baru.
-2. **Isi kode lewat JavaScript, jangan mengetik manual.** Editor Wokwi (Monaco) otomatis menambah kurung/indentasi saat diketik, sehingga kode jadi rusak. Objek `monaco` tersedia global:
-   ```js
-   // sketch.ino (model sudah ada saat halaman terbuka)
-   const m = monaco.editor.getModels().find(m => m.uri.toString() === 'vfs:sketch.ino');
-   m.setValue(String.raw`...isi Lampiran 8.1...`);
-   ```
-   Pakai `String.raw` supaya `\n` di dalam `Serial.printf` tidak berubah menjadi baris baru.
-3. Klik tab **diagram.json** sekali (supaya model `vfs:diagram.json` dibuat), lalu isi dengan cara yang sama dari Lampiran 8.2.
-4. Library: buka tab **Library Manager** → klik **+** → ketik `PubSubClient` → klik hasil yang namanya persis `PubSubClient`. Setelah itu muncul tab `libraries.txt`. Klik tab itu, lalu isi lewat JavaScript (model yang URI-nya mengandung `libraries.txt`) dengan Lampiran 8.3.
-5. Klik tombol hijau **▶**. Tunggu kompilasi (antrean ±1–2 menit). Tunggu hingga Serial Monitor menampilkan `Menyambung MQTT... OK`.
-6. **Mengatur potensiometer**: drag mouse sering tidak memutar knob. Pakai:
-   ```js
-   const p = document.querySelector('wokwi-potentiometer');   // nilai 0–1023
-   p.value = 501;                                              // 501 ≈ 3,46 kW
-   p.dispatchEvent(new InputEvent('input', { detail: 501 }));
-   ```
-   Rumus: `nilai = (kW - 1.5) / 4.0 * 1023`. Contoh: 5,0 kW → 895, 1,7 kW → 51.
-7. **Mengatur suhu sensor**: klik ikon sensor DS18B20 di panel simulasi sampai muncul panel "DALLAS DS18B20 TEMPERATURE SENSOR" dengan slider, lalu:
-   ```js
-   const s = document.querySelector('input[type=range]');
-   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(s, '35');
-   s.dispatchEvent(new Event('input', { bubbles: true }));
-   s.dispatchEvent(new Event('change', { bubbles: true }));
-   ```
-   Pastikan panel yang terbuka adalah sensor yang benar. Sensor **kiri** = inlet (GPIO 18), sensor **kanan** = outlet (GPIO 19).
-8. Jalankan skenario di Bagian 4 satu per satu. Untuk setiap skenario, tunggu minimal 3 data (±1–2 menit waktu nyata), lalu catat: warna LED, isi LCD, dan baris `<- Server: ...` di Serial Monitor.
-9. Laporkan ke pengguna dalam bentuk tabel: skenario, status yang diharapkan, status yang didapat, dan alasan dari server.
-
----
-
-## 6. Troubleshooting
+## 5. Troubleshooting
 
 | Gejala | Penyebab & solusi |
 |---|---|
@@ -194,7 +147,7 @@ Saat simulasi berjalan, **klik sensor DS18B20** untuk memunculkan slider suhu, d
 
 ---
 
-## 7. Dari simulasi ke alat asli
+## 6. Dari simulasi ke alat asli
 
 | Simulasi | Alat asli |
 |---|---|
@@ -208,11 +161,11 @@ Saat simulasi berjalan, **klik sensor DS18B20** untuk memunculkan slider suhu, d
 
 ---
 
-## 8. Lampiran: kode lengkap
+## 7. Lampiran: kode lengkap
 
 File yang sama tersedia di folder `hardware-sim/wokwi/`.
 
-### 8.1 sketch.ino
+### 7.1 sketch.ino
 
 ```cpp
 /*
@@ -418,7 +371,7 @@ void loop() {
 }
 ```
 
-### 8.2 diagram.json
+### 7.2 diagram.json
 
 ```json
 {
@@ -483,7 +436,7 @@ void loop() {
 }
 ```
 
-### 8.3 libraries.txt
+### 7.3 libraries.txt
 
 ```
 # Library Arduino yang dipakai sketch.ino (Wokwi memasangnya otomatis)

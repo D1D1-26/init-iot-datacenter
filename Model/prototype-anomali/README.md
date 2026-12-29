@@ -71,7 +71,7 @@ Buka **http://127.0.0.1:8000/docs** untuk mencoba API langsung dari browser.
 
 **4. Simulasi perangkat keras (ESP32 di Wokwi)**
 
-ESP32 virtual dengan sensor suhu, potensiometer daya, LCD, dan LED status, yang mengirim data lewat MQTT ke API ini. Panduan lengkapnya (termasuk instruksi untuk Claude dengan akses browser) ada di **[hardware-sim/SIMULASI_HARDWARE.md](hardware-sim/SIMULASI_HARDWARE.md)**.
+ESP32 virtual dengan sensor suhu, potensiometer daya, LCD, dan LED status, yang mengirim data lewat MQTT ke API ini. Panduan lengkapnya ada di **[hardware-sim/SIMULASI_HARDWARE.md](hardware-sim/SIMULASI_HARDWARE.md)**.
 
 ---
 

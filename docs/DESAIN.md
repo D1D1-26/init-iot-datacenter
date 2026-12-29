@@ -1,6 +1,6 @@
-# Desain Sistem INIT (versi demo Expo)
+# Desain Sistem INIT
 
-Disetujui 16 Desember 2026. Kode ada di folder `broker`, `web`, `ai-service`, `simulator`, `firmware`, `security`.
+Kode ada di folder `broker`, `web`, `ai-service`, `simulator`, `firmware`, `security`.
 Folder `Model` adalah prototipe lama dan tidak diubah.
 
 ## Alur
