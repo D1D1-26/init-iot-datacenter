@@ -75,6 +75,27 @@ def test_limits_per_node():
     assert Engine().evaluate("x", hot, T0, limits={"temp_limit_c": 35})["status"] == "NORMAL"
 
 
+def test_humidity_limits_per_node():
+    damp = {**OK, "humidity_inlet_rh": 85.0, "dew_point_c": 11.4}
+    assert "HUMIDITY_HIGH" in labels(Engine().evaluate("x", damp, T0))
+    assert Engine().evaluate("x", damp, T0, limits={"humidity_max": 90})["status"] == "NORMAL"
+    assert "HUMIDITY_LOW" in labels(Engine().evaluate("x", OK, T0, limits={"humidity_min": 50}))
+
+
+def test_cooling_profile_changes_rate_limit():
+    def run(rate_limit):
+        eng = Engine()
+        for i in range(6):
+            res = eng.evaluate("x", {**OK, "thermal_roc_c_min": 1.0}, T0 + 3 * i, limits={"thermal_roc_warn": rate_limit})
+        return labels(res)
+    assert run(0.8) == {"THERMAL_ANOMALY_RISK"} and run(1.2) == set()
+
+
+def test_slow_node_still_counts_in_correlation():
+    ctx = [{"node_id": "a", "ts": T0 - 40, "blackout": True, "window_s": 60}]
+    assert labels(Engine().evaluate("x", DARK, T0, context=ctx)) == {"GLOBAL_POWER_OUTAGE"}
+
+
 def test_time_to_critical():
     res = Engine().evaluate("x", {**OK, "temp_inlet_c": 25.0, "thermal_roc_c_min": 0.5}, T0)
     assert res["time_to_critical_min"] == 4.0

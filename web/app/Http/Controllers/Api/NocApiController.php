@@ -8,6 +8,7 @@ use App\Models\Node;
 use App\Models\SecurityEvent;
 use App\Models\Telemetry;
 use App\Services\AiClient;
+use App\Services\IncidentManager;
 use App\Services\MqttPublisher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -75,11 +76,36 @@ class NocApiController extends Controller
         return response()->json(['node' => $this->nodeJson($node->refresh()), 'api_key' => $key], 201);
     }
 
-    public function update(Request $request, Node $node): JsonResponse
+    public function update(Request $request, Node $node, MqttPublisher $mqtt, IncidentManager $incidents): JsonResponse
     {
-        $node->update($request->validate($this->rules(true) + ['is_active' => ['sometimes', 'boolean']]));
+        $data = $request->validate($this->rules(true) + ['is_active' => ['sometimes', 'boolean']]);
+        $before = $node->deviceConfig()['rev'];
+        $node->fill($data);
+        if ($node->isDirty('is_active')) {
+            // Status lama tidak berlaku lagi, baik saat dimatikan maupun saat dinyalakan kembali
+            $node->fill(['status' => 'PENDING', 'label' => null]);
+            $incidents->closeAll($node);
+        }
+        $node->save();
+        if ($node->deviceConfig()['rev'] !== $before) {
+            try {
+                $mqtt->sendConfig($node);
+            } catch (Throwable $e) {
+                report($e); // sudah tersimpan; perangkat mendapatkannya saat tersambung atau pada telemetri berikutnya
+            }
+        }
 
         return response()->json(['node' => $this->nodeJson($node)]);
+    }
+
+    /** Hanya untuk salah daftar. Node yang sudah punya riwayat dinonaktifkan, bukan dihapus. */
+    public function destroy(Node $node): JsonResponse
+    {
+        abort_if($node->is_simulated || $node->last_seen_at || $node->telemetry()->exists(), 422,
+            'Node ini sudah punya riwayat data. Nonaktifkan saja supaya riwayatnya tidak hilang.');
+        $node->delete();
+
+        return response()->json(['message' => 'Node dihapus.']);
     }
 
     public function rotateKey(Node $node): JsonResponse
@@ -219,7 +245,8 @@ class NocApiController extends Controller
         return [
             ...$n->only('node_id', 'name', 'building_id', 'department_room', 'server_tier_role', 'cooling_profile',
                 'is_simulated', 'is_active', 'status', 'label', 'latest', 'sim_config',
-                'temp_limit_c', 'volt_min', 'volt_max', 'power_limit_w'),
+                'temp_limit_c', 'humidity_min', 'humidity_max', 'volt_min', 'volt_max', 'power_limit_w', 'sample_interval_s'),
+            'config_synced' => $n->configSynced(), 'deletable' => ! $n->is_simulated && $n->last_seen_at === null,
             'last_seen_at' => $n->last_seen_at?->toISOString(), 'model_trained_at' => $n->model_trained_at?->toISOString(),
         ];
     }
@@ -236,8 +263,11 @@ class NocApiController extends Controller
         return [
             'name' => [$need, 'string', 'max:80'],
             'building_id' => [$need, 'string', 'max:64'], 'department_room' => [$need, 'string', 'max:64'],
-            'server_tier_role' => [$need, 'string', 'max:64'], 'cooling_profile' => [$need, 'string', 'max:64'],
+            'server_tier_role' => [$need, 'string', 'max:64'],
+            'cooling_profile' => [$need, Rule::in(array_keys(config('init.cooling_profiles')))],
             'temp_limit_c' => ['sometimes', 'numeric', 'between:10,60'],
+            'humidity_min' => ['sometimes', 'numeric', 'between:0,60'], 'humidity_max' => ['sometimes', 'numeric', 'between:61,100'],
+            'sample_interval_s' => ['sometimes', 'integer', 'between:2,30'],
             'volt_min' => ['sometimes', 'numeric', 'between:80,220'], 'volt_max' => ['sometimes', 'numeric', 'between:221,300'],
             'power_limit_w' => ['sometimes', 'nullable', 'numeric', 'between:1,25000'],
         ];
@@ -251,6 +281,7 @@ class NocApiController extends Controller
     private function series(Collection $nodes, string $range): array
     {
         [$seconds, $bucket] = self::RANGES[$range];
+        $bucket = max($bucket, $nodes->max('sample_interval_s')); // titik lebih rapat dari interval kirim membuat garis putus-putus
         $averages = implode(', ', array_map(fn ($c) => "round(avg($c)::numeric, 2)::float as $c", self::SERIES));
         $rows = DB::table('telemetry')->whereIn('node_id', $nodes->pluck('id'))->where('recorded_at', '>=', now()->subSeconds($seconds))
             ->selectRaw("node_id, (floor(extract(epoch from recorded_at) / $bucket) * $bucket * 1000)::bigint as t, $averages")

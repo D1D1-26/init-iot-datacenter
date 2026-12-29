@@ -35,8 +35,9 @@ class MqttListen extends Command
     {
         $this->startedAt = microtime(true);
         // Node yang diam sejak sebelum penerima menyala bukan gangguan baru
-        Node::where('status', '!=', 'PENDING')->where('last_seen_at', '<', now()->subSeconds(config('init.offline_after')))
-            ->update(['status' => 'OFFLINE', 'label' => 'NODE_OFFLINE']);
+        Node::where('status', '!=', 'PENDING')->where('last_seen_at', '<', now()->subSeconds(config('init.offline_after')))->get()
+            ->filter(fn (Node $n) => $n->last_seen_at->lt(now()->subSeconds($n->offlineAfter())))
+            ->each->update(['status' => 'OFFLINE', 'label' => 'NODE_OFFLINE']);
 
         while (true) {
             $mqtt = MqttPublisher::client('init-backend');
@@ -85,7 +86,12 @@ class MqttListen extends Command
     private function online(MqttClient $mqtt, string $topic, string $message): void
     {
         $node = $this->node($topic);
-        if ($node?->is_simulated && $message === 'online') {
+        if (! $node || $message !== 'online') {
+            return;
+        }
+        // Perangkat baru tersambung: pastikan pengaturannya sama dengan yang di web
+        $mqtt->publish("init/nodes/{$node->node_id}/command", MqttPublisher::configCommand($node), 1);
+        if ($node->is_simulated) {
             // Simulator baru menyala: kirim ulang skenario yang terakhir dipilih
             $mqtt->publish("init/nodes/{$node->node_id}/command", MqttPublisher::simCommand($node), 1);
         }
@@ -116,7 +122,7 @@ class MqttListen extends Command
         }
         Node::where('is_active', true)->whereNotIn('status', ['OFFLINE'])
             ->where('last_seen_at', '<', now()->subSeconds(config('init.offline_after')))
-            ->get()->each(function (Node $node) {
+            ->get()->filter(fn (Node $n) => $n->last_seen_at->lt(now()->subSeconds($n->offlineAfter())))->each(function (Node $node) {
                 $this->incidents->nodeOffline($node);
                 $this->say("{$node->node_id} OFFLINE");
             });

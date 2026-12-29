@@ -12,13 +12,24 @@ use Throwable;
 /** Satu-satunya pintu ke layanan AI Python. */
 class AiClient
 {
+    /** Detik jeda setelah AI gagal, supaya satu layanan macet tidak menahan antrean semua node. */
+    private const PAUSE = 10;
+
+    private float $retryAt = 0;
+
     /** @return array|null null jika layanan AI tidak bisa dihubungi */
     public function predict(Node $node, array $reading, float $ts, array $context): ?array
     {
-        return $this->safely(fn () => $this->http()->post('/api/v1/ai/predict', [
+        if (microtime(true) < $this->retryAt) {
+            return null;
+        }
+        $result = $this->safely(fn () => $this->http()->post('/api/v1/ai/predict', [
             'node_id' => $node->node_id, 'ts' => $ts, 'reading' => $reading,
             'limits' => (object) $node->limits(), 'context' => $context,
         ]));
+        $this->retryAt = $result === null ? microtime(true) + self::PAUSE : 0;
+
+        return $result;
     }
 
     /** @param  list<array{ts: float, reading: array}>  $items */

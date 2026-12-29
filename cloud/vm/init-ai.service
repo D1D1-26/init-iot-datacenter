@@ -10,6 +10,8 @@ WorkingDirectory=/opt/init/ai-service
 EnvironmentFile=/etc/init/cloud.env
 EnvironmentFile=/run/init/ai.env
 ExecStart=/opt/init/.venv/bin/uvicorn api:app --host ${AI_HOST} --port 8001 --no-access-log
+# Baru dianggap menyala setelah menjawab, supaya penerima tidak mulai lebih dulu
+ExecStartPost=/usr/bin/timeout 60 /bin/bash -c 'until (exec 3<>/dev/tcp/${AI_HOST}/8001) 2>/dev/null; do sleep 0.5; done'
 Restart=always
 RestartSec=3
 NoNewPrivileges=yes

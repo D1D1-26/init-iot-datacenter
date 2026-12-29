@@ -12,9 +12,11 @@ DEFAULT_LIMITS = {
     "volt_min": 205.0,
     "volt_max": 240.0,
     "power_limit_w": None,     # batas daya rak, kosong = tidak diperiksa
+    "humidity_min": 20.0,      # %RH, di bawah ini listrik statis berisiko
+    "humidity_max": 80.0,      # %RH, di atas ini korosi dan kondensasi berisiko
+    "thermal_roc_warn": 0.8,   # °C/menit, naik cepat walau belum lewat batas (mengikuti profil pendingin)
 }
 CONDENSATION_SPREAD_C = 3.0    # suhu inlet - titik embun < 3 °C = risiko kondensasi
-THERMAL_ROC_WARN = 0.8         # °C/menit, naik cepat walau belum lewat batas
 STUCK_SECONDS = 60             # semua sensor sama persis selama ini = macet
 STUCK_MIN_SAMPLES = 10
 SERVER_DOWN_RATIO = 0.20       # daya < 20% beban normal = server mati
@@ -32,7 +34,7 @@ FEATURE_LABELS = {
     "active_power_w": ("Daya", "W", 0),
     "power_factor": ("Faktor daya", "", 2),
     "temp_inlet_c": ("Suhu inlet", "°C", 1),
-    "humidity_inlet_rh": ("Kelembaban", "%RH", 1),
+    "humidity_inlet_rh": ("Kelembapan", "%RH", 1),
     "thermal_roc_c_min": ("Laju suhu", "°C/menit", 2),
     "voltage_roc_v_s": ("Laju tegangan", "V/s", 2),
     "temp_outlet_c": ("Suhu outlet", "°C", 1),

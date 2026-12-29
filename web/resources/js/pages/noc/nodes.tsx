@@ -6,35 +6,55 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { usePoll } from '@/hooks/use-poll';
 import AppLayout from '@/layouts/app-layout';
 import { api, ApiError } from '@/lib/api';
 import type { NocNode } from '@/types/noc';
 import { Head, Link } from '@inertiajs/react';
-import { BrainCircuit, KeyRound, Pencil, Plus, Power, QrCode } from 'lucide-react';
+import { BrainCircuit, Check, Clock, KeyRound, Pencil, Plus, Power, QrCode, Trash2 } from 'lucide-react';
 import { FormEvent, useState } from 'react';
 
 interface Broker {
     host: string;
     port: number;
 }
+/** kode profil => nama dan laju naik suhu (°C/menit) yang dianggap tidak wajar */
+type Profiles = Record<string, { name: string; roc_warn: number }>;
 
 const TEXT_FIELDS = [
     ['name', 'Nama rak', 'Server Core C'],
     ['building_id', 'Gedung', 'BLDG-MAIN-01'],
     ['department_room', 'Ruangan', 'DATA_CENTER'],
     ['server_tier_role', 'Peran server', 'CORE_SERVER'],
-    ['cooling_profile', 'Pendingin', 'PAC_24H'],
 ] as const;
 const LIMIT_FIELDS = [
-    ['temp_limit_c', 'Batas suhu inlet (°C)'],
-    ['volt_min', 'Tegangan minimum (V)'],
-    ['volt_max', 'Tegangan maksimum (V)'],
-    ['power_limit_w', 'Batas daya rak (W, boleh kosong)'],
+    ['temp_limit_c', 'Batas suhu inlet (°C)', 27, 10, 60],
+    ['sample_interval_s', 'Interval baca dan kirim (detik)', 3, 2, 30],
+    ['humidity_min', 'Kelembapan minimum (%)', 20, 0, 60],
+    ['humidity_max', 'Kelembapan maksimum (%)', 80, 61, 100],
+    ['volt_min', 'Tegangan minimum (V)', 205, 80, 220],
+    ['volt_max', 'Tegangan maksimum (V)', 240, 221, 300],
+    ['power_limit_w', 'Batas daya rak (W, boleh kosong)', '', 1, 25000],
 ] as const;
 
-export default function Nodes({ broker }: { broker: Broker }) {
-    const { data, error, refresh } = usePoll<{ nodes: NocNode[] }>('nodes', 5000);
+/** Apakah perangkat sudah memakai pengaturan yang tersimpan? Dijawab oleh perangkatnya sendiri di tiap telemetri. */
+function SyncNote({ node: n }: { node: NocNode }) {
+    const [Icon, text, tone] =
+        n.config_synced === true
+            ? [Check, 'Perangkat sudah memakai pengaturan ini.', 'text-good-ink']
+            : n.config_synced === false
+              ? [Clock, 'Menunggu perangkat mengambil pengaturan baru.', 'text-warn-ink']
+              : [Clock, n.last_seen_at ? 'Perangkat belum melaporkan pengaturannya.' : 'Perangkat belum pernah tersambung.', 'text-muted-foreground'];
+    return (
+        <p className={`flex items-center gap-1.5 text-sm font-medium ${tone}`}>
+            <Icon className="size-4 shrink-0" aria-hidden /> {text}
+        </p>
+    );
+}
+
+export default function Nodes({ broker, profiles }: { broker: Broker; profiles: Profiles }) {
+    const { data, error, refresh } = usePoll<{ nodes: NocNode[] }>('nodes', 3000);
     const [editing, setEditing] = useState<NocNode | 'new' | null>(null);
     const [qr, setQr] = useState<NocNode | null>(null);
     const [secret, setSecret] = useState<{ node_id: string; key: string } | null>(null);
@@ -89,12 +109,15 @@ export default function Nodes({ broker }: { broker: Broker }) {
                                     {n.is_active ? <StatusChip status={n.status} /> : <span className="text-muted-foreground text-sm">Nonaktif</span>}
                                 </p>
                                 <p className="text-muted-foreground text-sm">
-                                    {n.node_id}, {n.building_id} / {n.department_room}, {n.server_tier_role}, {n.cooling_profile}
+                                    {n.node_id}, {n.building_id} / {n.department_room}, {n.server_tier_role},{' '}
+                                    {profiles[n.cooling_profile]?.name ?? n.cooling_profile}
                                 </p>
                                 <p className="text-sm">
-                                    Batas: {n.temp_limit_c} °C, {n.volt_min}–{n.volt_max} V{n.power_limit_w ? `, ${n.power_limit_w} W` : ''}. Model
-                                    AI: {n.model_trained_at ? `dilatih ${dateTime(n.model_trained_at)}` : 'belum dilatih'}.
+                                    Batas: {n.temp_limit_c} °C, {n.humidity_min}–{n.humidity_max} %RH, {n.volt_min}–{n.volt_max} V
+                                    {n.power_limit_w ? `, ${n.power_limit_w} W` : ''}. Kirim tiap {n.sample_interval_s} detik. Model AI:{' '}
+                                    {n.model_trained_at ? `dilatih ${dateTime(n.model_trained_at)}` : 'belum dilatih'}.
                                 </p>
+                                {n.is_active && <SyncNote node={n} />}
                             </div>
                             <div className="flex flex-wrap gap-2">
                                 <Button variant="outline" size="sm" onClick={() => setQr(n)}>
@@ -135,7 +158,7 @@ export default function Nodes({ broker }: { broker: Broker }) {
                                         n.is_active
                                             ? setAsking({
                                                   title: `Nonaktifkan ${n.name}?`,
-                                                  text: 'Node tidak bisa lagi mengirim data dan hilang dari ringkasan. Riwayatnya tetap tersimpan.',
+                                                  text: 'Perangkat berhenti mengirim data dan hilang dari ringkasan. Insiden aktifnya ditutup. Riwayatnya tetap tersimpan.',
                                                   go: () =>
                                                       act(
                                                           async () =>
@@ -147,6 +170,21 @@ export default function Nodes({ broker }: { broker: Broker }) {
                                 >
                                     <Power /> {n.is_active ? 'Nonaktifkan' : 'Aktifkan'}
                                 </Button>
+                                {n.deletable && (
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() =>
+                                            setAsking({
+                                                title: `Hapus ${n.node_id}?`,
+                                                text: 'Node ini belum pernah mengirim data. Kuncinya langsung tidak berlaku.',
+                                                go: () => act(async () => void (await api(`nodes/${n.node_id}`, { method: 'DELETE' }))),
+                                            })
+                                        }
+                                    >
+                                        <Trash2 /> Hapus
+                                    </Button>
+                                )}
                             </div>
                         </li>
                     ))}
@@ -156,6 +194,7 @@ export default function Nodes({ broker }: { broker: Broker }) {
             {editing && (
                 <NodeForm
                     node={editing === 'new' ? null : editing}
+                    profiles={profiles}
                     onClose={() => setEditing(null)}
                     onSaved={(created) => {
                         setEditing(null);
@@ -170,7 +209,8 @@ export default function Nodes({ broker }: { broker: Broker }) {
                     <DialogHeader>
                         <DialogTitle>{qr?.name}</DialogTitle>
                         <DialogDescription>
-                            Tempel di rak. Pindai dengan kamera HP di Wi-Fi yang sama untuk membuka kondisi rak ini.
+                            Tempel di rak. Pindai dengan kamera HP{window.location.protocol === 'https:' ? '' : ' di Wi-Fi yang sama'} untuk membuka
+                            kondisi rak ini.
                         </DialogDescription>
                     </DialogHeader>
                     {qr && <img src={`/rak/${qr.node_id}/qr.svg`} alt={`Kode QR rak ${qr.node_id}`} className="mx-auto w-64 rounded-md bg-white" />}
@@ -213,10 +253,12 @@ export default function Nodes({ broker }: { broker: Broker }) {
 
 function NodeForm({
     node,
+    profiles,
     onClose,
     onSaved,
 }: {
     node: NocNode | null;
+    profiles: Profiles;
     onClose: () => void;
     onSaved: (created: { node_id: string; key: string } | null) => void;
 }) {
@@ -260,7 +302,8 @@ function NodeForm({
                     <DialogHeader>
                         <DialogTitle>{node ? `Ubah ${node.name}` : 'Tambah node'}</DialogTitle>
                         <DialogDescription>
-                            Batas di sini dipakai lapis guardrail. Sesuaikan batas suhu jika ruangannya memang lebih hangat.
+                            Batas dan interval dipakai AI, server, dan alarm di perangkat. Setelah disimpan, perangkat yang tersambung langsung
+                            menerimanya.
                         </DialogDescription>
                     </DialogHeader>
                     <div className="grid gap-4 sm:grid-cols-2">
@@ -274,12 +317,35 @@ function NodeForm({
                         {TEXT_FIELDS.map(([key, label, placeholder]) =>
                             field(key, label, { required: true, placeholder, defaultValue: node?.[key] }),
                         )}
-                        {LIMIT_FIELDS.map(([key, label]) =>
+                        <div className="grid content-start gap-1.5">
+                            <Label htmlFor="cooling_profile">Pendingin ruangan</Label>
+                            <Select
+                                name="cooling_profile"
+                                required
+                                defaultValue={node && profiles[node.cooling_profile] ? node.cooling_profile : undefined}
+                            >
+                                <SelectTrigger id="cooling_profile" aria-invalid={!!errors.cooling_profile}>
+                                    <SelectValue placeholder="Pilih pendingin" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {Object.entries(profiles).map(([key, p]) => (
+                                        <SelectItem key={key} value={key}>
+                                            {p.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            <p className="text-muted-foreground text-xs">Menentukan seberapa cepat suhu boleh naik sebelum diperingatkan.</p>
+                            <InputError message={errors.cooling_profile?.[0]} />
+                        </div>
+                        {LIMIT_FIELDS.map(([key, label, initial, min, max]) =>
                             field(key, label, {
                                 type: 'number',
-                                step: 'any',
+                                step: key === 'sample_interval_s' ? 1 : 'any',
+                                min,
+                                max,
                                 required: key !== 'power_limit_w',
-                                defaultValue: node?.[key] ?? { temp_limit_c: 27, volt_min: 205, volt_max: 240, power_limit_w: '' }[key],
+                                defaultValue: node ? (node[key] ?? '') : initial,
                             }),
                         )}
                     </div>

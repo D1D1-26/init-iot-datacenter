@@ -1,4 +1,4 @@
-import { clock, labelText, num } from '@/components/noc/format';
+import { clock, edgeText, labelText, num } from '@/components/noc/format';
 import { IncidentItem } from '@/components/noc/incident-item';
 import { METRICS, MetricChart, type Limit } from '@/components/noc/metric-chart';
 import { PageHeader, PollError, SimTag } from '@/components/noc/page-header';
@@ -23,11 +23,16 @@ export default function Rack({ nodeId }: { nodeId: string }) {
     const past = data?.incidents.filter((i) => !i.active) ?? [];
     const limits: Record<string, Limit[]> = n
         ? {
-              temp_inlet_c: [{ value: n.temp_limit_c, text: `Batas ${num(n.temp_limit_c)} °C` }],
+              temp_inlet_c: [{ value: n.temp_limit_c, text: `Batas ${num(n.temp_limit_c, n.temp_limit_c % 1 ? 1 : 0)} °C` }],
               ac_voltage_rms: [
                   { value: n.volt_min, text: `Minimum ${num(n.volt_min)} V` },
                   { value: n.volt_max, text: `Maksimum ${num(n.volt_max)} V` },
               ],
+              humidity_inlet_rh: [
+                  { value: n.humidity_min, text: `Minimum ${num(n.humidity_min)} %` },
+                  { value: n.humidity_max, text: `Maksimum ${num(n.humidity_max)} %` },
+              ],
+              active_power_w: n.power_limit_w ? [{ value: n.power_limit_w, text: `Batas rak ${num(n.power_limit_w)} W` }] : [],
           }
         : {};
 
@@ -62,6 +67,12 @@ export default function Rack({ nodeId }: { nodeId: string }) {
                                 {r?.health?.pending_queue_files ? `, ${r.health.pending_queue_files} file menunggu di MicroSD` : ''}
                                 {r?.health?.wifi_rssi_dbm ? `, sinyal Wi-Fi ${r.health.wifi_rssi_dbm} dBm` : ''}.
                             </p>
+                            {typeof r?.edge_anomaly_flag === 'boolean' && (
+                                <p className="text-muted-foreground text-center text-sm">
+                                    Alarm di perangkat: <span className="text-foreground font-medium">{edgeText(r.edge_alarm)}</span>
+                                    {n.config_synced === false && '. Perangkat masih memakai batas lama'}.
+                                </p>
+                            )}
                             {r && (
                                 <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 border-t pt-4 text-center sm:grid-cols-4">
                                     {[

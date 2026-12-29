@@ -27,9 +27,19 @@ class DeviceTelemetryController extends Controller
         return response()->json(['saved' => $ingestor->batch($node, $request->json('items'), 'http')]);
     }
 
-    private function node(Request $request): Node
+    /** Pengaturan node untuk perangkat. Node nonaktif tetap boleh membacanya supaya tahu dirinya dinonaktifkan. */
+    public function config(Request $request, string $nodeId): JsonResponse
     {
-        $node = Node::where('node_id', (string) $request->header('X-Node-Id'))->where('is_active', true)->first();
+        $node = $this->node($request, activeOnly: false);
+        abort_if($node->node_id !== $nodeId, 403, 'Node hanya boleh membaca pengaturannya sendiri.');
+
+        return response()->json($node->deviceConfig());
+    }
+
+    private function node(Request $request, bool $activeOnly = true): Node
+    {
+        $node = Node::where('node_id', (string) $request->header('X-Node-Id'))
+            ->when($activeOnly, fn ($q) => $q->where('is_active', true))->first();
         if (! $node || ! hash_equals($node->api_key_hash, hash('sha256', (string) $request->header('X-Api-Key')))) {
             SecurityEvent::create([
                 'type' => 'AUTH_FAILED', 'ip' => $request->ip(), 'topic' => 'http', 'detail' => 'API key salah',

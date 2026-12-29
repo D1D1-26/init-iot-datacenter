@@ -7,6 +7,9 @@ Menghubungkan ESP32 ke INIT lewat kabel USB.
   python serial_bridge.py --show     tampilkan kondisi sensor dan jaringan ESP32
   python serial_bridge.py --setup --cloud    arahkan ESP32 ke broker di Azure
 
+Jika ada lebih dari satu ESP32, tambahkan --node, misalnya --node INIT-NODE-05. Port dicari dari node ID yang
+tersimpan di ESP32. Untuk ESP32 yang baru diisi firmware, sebutkan juga portnya sekali: --port COM5
+
 Tutup Serial Monitor Arduino dulu, karena port COM hanya bisa dipakai satu program.
 """
 
@@ -26,12 +29,57 @@ CREDENTIALS = Path(__file__).with_name("credentials.json")
 CLOUD_CREDENTIALS = Path(__file__).with_name("credentials.cloud.json")  # dibuat oleh cloud/secrets.sh
 
 
-def open_port(name: str | None) -> serial.Serial:
-    if not name:
-        found = [p.device for p in list_ports.comports() if "CP210" in (p.description or "") or "CH340" in (p.description or "")]
-        if not found:
-            sys.exit("ESP32 tidak ditemukan. Periksa kabel USB, atau sebutkan port: --port COM3")
-        name = found[0]
+def credentials(cloud: bool, node: str | None) -> dict:
+    """Node utama ada di credentials[.cloud].json, node lain di credentials[.cloud].<node ID>.json."""
+    path = CLOUD_CREDENTIALS if cloud else CREDENTIALS
+    if node:
+        extra = path.with_name(f"{path.stem}.{node}.json")
+        path = extra if extra.exists() or not path.exists() else path
+    if not path.exists():
+        sys.exit(f"{path} belum ada")
+    cred = json.loads(path.read_text(encoding="utf-8-sig"))
+    if node and cred["node_id"] != node:
+        sys.exit(f"Kunci {node} belum ada: {extra}")
+    return cred
+
+
+def open_port(name: str | None, node: str, new: bool) -> serial.Serial:
+    """Buka port milik node ini. new: ESP32 boleh masih memakai node ID lain, karena portnya disebut sendiri."""
+    if name:
+        port = open_serial(name)
+        owner = node_on(port)
+        if owner and owner != node and not new:
+            sys.exit(f"ESP32 di {name} adalah {owner}, bukan {node}. Tambahkan --node {owner}")
+        return port
+    found = [p.device for p in list_ports.comports() if "CP210" in (p.description or "") or "CH340" in (p.description or "")]
+    if not found:
+        sys.exit("ESP32 tidak ditemukan. Periksa kabel USB, atau sebutkan port: --port COM3")
+    seen = []
+    for device in found:
+        port = open_serial(device)
+        owner = node_on(port)
+        if owner == node or (owner is None and len(found) == 1):
+            return port
+        port.close()
+        seen.append(f"{device} = {owner or 'tidak menjawab'}")
+    sys.exit(f"{node} tidak ditemukan ({', '.join(seen)}). Pilih dengan --node, atau sebutkan port: --port {found[0]}")
+
+
+def node_on(port: serial.Serial) -> str | None:
+    """Node ID yang tersimpan di ESP32, atau None jika tidak menjawab (bukan firmware INIT atau sedang menyala ulang)."""
+    for _ in range(2):
+        send(port, "show")
+        end = time.time() + 3  # ESP32 tanpa sensor lebih lambat menjawab karena menunggu sensornya
+        while time.time() < end:
+            line = port.readline().decode("utf-8", "replace").strip()
+            if line.startswith("# INIT firmware") and ", node " in line:
+                while port.readline().startswith(b"#"):
+                    pass  # buang sisa jawaban supaya tidak tampil dua kali
+                return line.rsplit(", node ", 1)[1]
+    return None
+
+
+def open_serial(name: str) -> serial.Serial:
     port = serial.Serial()
     port.port, port.baudrate, port.timeout, port.write_timeout = name, 115200, 0.2, 2
     port.dtr = port.rts = False  # supaya ESP32 tidak ikut reset saat port dibuka
@@ -111,6 +159,7 @@ def bridge(port: serial.Serial, cred: dict) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port")
+    ap.add_argument("--node", help="node ID, jika bukan node utama")
     ap.add_argument("--broker", help="alamat IP laptop, otomatis jika kosong")
     ap.add_argument("--setup", action="store_true")
     ap.add_argument("--cloud", action="store_true", help="pakai node dan broker di Azure")
@@ -119,11 +168,12 @@ def main() -> None:
     args = ap.parse_args()
     if args.cloud and not args.setup:
         sys.exit("--cloud dipakai bersama --setup. Jembatan USB hanya untuk broker di laptop.")
-    path = CLOUD_CREDENTIALS if args.cloud else CREDENTIALS
-    if not path.exists():
-        sys.exit(f"{path} belum ada")
-    cred = json.loads(path.read_text(encoding="utf-8-sig"))
-    port = open_port(args.port)
+    if args.node and not args.setup and (args.wifi or args.show):
+        cred = {"node_id": args.node}  # Wi-Fi dan pemeriksaan tidak memerlukan kunci
+    else:
+        cred = credentials(args.cloud, args.node)
+    port = open_port(args.port, cred["node_id"], new=bool(args.setup and args.node))
+    print(f"{cred['node_id']} di {port.port}")
 
     if args.setup:
         ip = args.broker or cred.get("broker") or lan_ip()

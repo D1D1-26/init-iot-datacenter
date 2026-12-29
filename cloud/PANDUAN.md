@@ -104,13 +104,13 @@ Semua layanan menyala sendiri setelah VM hidup, dan alamat MQTT tidak berubah. S
 
 ## Memperbarui aplikasi
 
-Commit dulu, lalu di Git Bash:
+Di Git Bash, setelah commit (atau pakai `build.sh --worktree` untuk menyertakan perubahan yang belum di-commit):
 
 ```
 bash cloud/build.sh && bash cloud/deploy-vm.sh && bash cloud/deploy-web.sh
 ```
 
-Jika ada migrasi baru, jalankan `sudo init-artisan migrate --force` di VM sebelum `deploy-web.sh`.
+Migrasi baru dijalankan otomatis oleh `deploy-vm.sh`, jadi urutannya jangan dibalik.
 
 Membangun dari nol: `infra.sh`, `secrets.sh`, commit, `build.sh`, `deploy-vm.sh`, `db.sh`, `first-setup.sh`, lalu `deploy-web.sh --settings`.
 

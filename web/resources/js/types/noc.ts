@@ -1,5 +1,5 @@
 export type NodeStatus = 'NORMAL' | 'WARNING' | 'CRITICAL' | 'OFFLINE' | 'PENDING';
-export type Family = 'power' | 'thermal' | 'server' | 'sensor' | 'connectivity' | 'pattern';
+export type Family = 'power' | 'thermal' | 'server' | 'humidity' | 'sensor' | 'connectivity' | 'pattern';
 
 export interface Finding {
     label: string;
@@ -24,11 +24,15 @@ export interface Reading {
     ac_frequency_hz: number | null;
     energy_total_kwh: number | null;
     sensor_status: 'OK' | 'NO_RESPONSE' | 'NOT_DETECTED';
-    health: { wifi_rssi_dbm?: number | null; pending_queue_files?: number | null; network_link_type?: string | null };
+    health: { wifi_rssi_dbm?: number | null; pending_queue_files?: number | null; network_link_type?: string | null; config_rev?: number | null };
     blackout: boolean;
     anomaly_score: number | null;
     time_to_critical_min: number | null;
     model_ready: boolean;
+    /** Layanan AI mati: status ini dari penjaga cadangan di server. */
+    ai_down?: boolean;
+    edge_anomaly_flag?: boolean | null;
+    edge_alarm?: string | null;
     findings: Finding[];
 }
 
@@ -49,6 +53,12 @@ export interface NocNode {
     volt_min: number;
     volt_max: number;
     power_limit_w: number | null;
+    humidity_min: number;
+    humidity_max: number;
+    sample_interval_s: number;
+    /** null = perangkat belum pernah melaporkan pengaturannya. */
+    config_synced: boolean | null;
+    deletable: boolean;
     last_seen_at: string | null;
     model_trained_at: string | null;
     spark?: [number, number | null, number | null][];

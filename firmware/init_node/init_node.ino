@@ -1,11 +1,14 @@
 /*
  * INIT - Node #1 (ESP32-V1 30P)
  *
- * Inti 1 (loop)    : baca PZEM-004T + 2x DHT22 tiap 3 detik, hitung fitur turunan, OLED, perintah Serial
+ * Inti 1 (loop)    : baca PZEM-004T + 2x DHT22, periksa batas (alarm lokal), hitung fitur turunan, OLED, perintah Serial
  * Inti 0 (netTask) : Wi-Fi, MQTT di atas TLS-PSK, antrean MicroSD
  *
- * Saat jaringan putus, data disimpan di MicroSD (/queue/batch_*.jsonl) lalu dikirim berurutan.
+ * Saat jaringan putus, data disimpan di MicroSD (/queue-<node ID>/batch_*.jsonl) lalu dikirim berurutan.
  * File baru dihapus setelah server membalas batch_ack.
+ *
+ * Batas alarm dan interval diatur dari halaman "Node terdaftar" di web, lalu disimpan di NVS.
+ * Jadi alarm lokal tetap memakai batas terakhir walau ESP32 menyala ulang tanpa jaringan.
  */
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
@@ -20,6 +23,8 @@
 #include <WiFi.h>
 #include <Wire.h>
 #include <deque>
+#include <esp_sntp.h>
+#include <esp_task_wdt.h>
 #include <mbedtls/sha256.h>
 #include <sys/time.h>
 
@@ -37,6 +42,36 @@ struct Shared {
   int queued = 0;          // jumlah file/data yang menunggu dikirim
   int rssi = 0;
 } shared;
+
+/** Pengaturan dari web. Nilai awal di sini hanya dipakai sampai pengaturan pertama diterima. */
+struct Limits {
+  uint32_t rev = 0;  // sidik jari dari server, dikirim balik supaya server tahu pengaturan ini sudah dipakai
+  bool active = true;
+  uint16_t intervalS = 3;
+  float tempMax = 27, humMin = 20, humMax = 80, voltMin = 205, voltMax = 240;
+  float powerMax = 0;  // 0 = tidak diperiksa
+  float rocWarn = 0.8;
+} limits;
+
+enum Alarm : uint8_t { AL_NONE, AL_BLACKOUT, AL_TEMP, AL_VOLT_LOW, AL_VOLT_HIGH, AL_POWER, AL_HUM_HIGH, AL_HUM_LOW, AL_RISING };
+const char* const ALARM_CODE[] = {"", "BLACKOUT", "TEMP_HIGH", "VOLT_LOW", "VOLT_HIGH", "POWER_HIGH", "HUMIDITY_HIGH", "HUMIDITY_LOW", "TEMP_RISING"};
+const char* const ALARM_TITLE[] = {"", "PLN PADAM", "PANAS", "TEG. TURUN", "TEG. NAIK", "DAYA LEBIH", "LEMBAP", "KERING", "SUHU NAIK"};
+
+struct Reading {
+  float tIn, tOut, rh, dew, roc;
+  float volt, amp, watt, va, pf, hz, kwh, vroc;
+  const char* sensor;
+} now;
+
+/** Satu hasil ukur beserta waktunya. Disimpan padat (sekitar 72 byte) di antrean RAM; JSON dibuat saat dikirim. */
+struct Record {
+  int64_t at;    // waktu UTC, 0 jika jam belum sinkron saat diukur
+  uint32_t ms;   // millis() saat diukur, untuk menghitung waktunya setelah jam sinkron
+  uint32_t seq;
+  bool onUps;
+  Alarm alarm;   // hasil pemeriksaan batas di node ini
+  Reading r;
+};
 
 // ---------------------------------------------------------------- Pengaturan di NVS
 struct Settings {
@@ -64,7 +99,7 @@ void saveSetting(const char* name, const String& value) {
 
 // ---------------------------------------------------------------- Data bersama antar-inti
 portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
-QueueHandle_t outbox;      // String* dari loop ke netTask
+QueueHandle_t outbox;      // Record dari loop ke netTask
 uint32_t bootId;
 
 Shared snapshot() {
@@ -74,20 +109,92 @@ Shared snapshot() {
   return s;
 }
 bool recent(uint32_t at, uint32_t limit) { return at != 0 && millis() - at < limit; }
-bool bridgeAlive() { return recent(snapshot().bridgeAt, 10000); }
 
-// ---------------------------------------------------------------- Waktu (tanpa RTC: dari server/NTP)
+Limits currentLimits() {
+  portENTER_CRITICAL(&mux);
+  Limits l = limits;
+  portEXIT_CRITICAL(&mux);
+  return l;
+}
+uint32_t intervalMs() { return currentLimits().intervalS * 1000UL; }
+bool bridgeAlive() { return recent(snapshot().bridgeAt, max(10000UL, intervalMs() * 5 / 2)); }
+
+// ---------------------------------------------------------------- Pengaturan dari web
+volatile bool limitsChanged = false;  // loop mengukur ulang saat itu juga
+
+bool sane(const Limits& l) {
+  return l.intervalS >= 2 && l.intervalS <= 30 && l.tempMax >= 10 && l.tempMax <= 60 && l.humMin >= 0 && l.humMin < l.humMax &&
+         l.humMax <= 100 && l.voltMin >= 80 && l.voltMin < l.voltMax && l.voltMax <= 300 && l.powerMax >= 0 && l.rocWarn > 0;
+}
+
+/** Kosong, rusak, atau dari versi lain: pakai nilai awal yang aman. */
+void loadLimits() {
+  Limits saved;
+  Preferences store;
+  store.begin("init", true);
+  bool ok = store.getBytesLength("limits") == sizeof(saved) && store.getBytes("limits", &saved, sizeof(saved)) == sizeof(saved);
+  store.end();
+  if (ok && sane(saved)) limits = saved;
+}
+
+void applyConfig(JsonVariantConst c) {
+  if (c.isNull()) return;
+  Limits n, old = currentLimits();
+  n.rev = c["rev"] | 0UL;
+  if (!n.rev || n.rev == old.rev) return;
+  n.active = c["active"] | true;
+  n.intervalS = c["sample_interval_s"] | 0;
+  n.tempMax = c["temp_limit_c"] | NAN;
+  n.humMin = c["humidity_min"] | NAN;
+  n.humMax = c["humidity_max"] | NAN;
+  n.voltMin = c["volt_min"] | NAN;
+  n.voltMax = c["volt_max"] | NAN;
+  n.powerMax = c["power_limit_w"] | 0.0f;
+  n.rocWarn = c["thermal_roc_warn"] | NAN;
+  if (!sane(n)) {
+    Serial.println("# Pengaturan dari server tidak masuk akal, diabaikan");
+    return;
+  }
+  portENTER_CRITICAL(&mux);
+  limits = n;
+  portEXIT_CRITICAL(&mux);
+  limitsChanged = true;
+  Preferences store;  // ditulis hanya saat isinya berubah, supaya flash awet
+  store.begin("init", false);
+  bool saved = store.putBytes("limits", &n, sizeof(n)) == sizeof(n);
+  store.end();
+  Serial.printf("# Pengaturan baru: suhu maks %.1f C, RH %.0f-%.0f%%, %.0f-%.0f V, tiap %u dtk, %s%s\n", n.tempMax, n.humMin, n.humMax,
+                n.voltMin, n.voltMax, n.intervalS, n.active ? "aktif" : "NONAKTIF", saved ? "" : " (GAGAL disimpan ke NVS)");
+}
+
+// ---------------------------------------------------------------- Waktu (tanpa RTC: dari NTP; jam server hanya cadangan)
+volatile bool clockSynced = false;  // false sampai jam disinkronkan sejak menyala; data tetap direkam dan waktunya diisi kemudian
+
 int64_t epochMs() {
   timeval tv;
   gettimeofday(&tv, nullptr);
   return (int64_t)tv.tv_sec * 1000 + tv.tv_usec / 1000;
 }
-bool clockReady() { return epochMs() > 1735689600000LL; }  // sesudah 1 Januari 2025
+bool clockReady() { return clockSynced; }
 
-void syncClock(int64_t serverMs) {
-  if (serverMs < 1735689600000LL || llabs(serverMs - epochMs()) < 400) return;
-  timeval tv = {(time_t)(serverMs / 1000), (suseconds_t)((serverMs % 1000) * 1000)};
-  settimeofday(&tv, nullptr);
+void onNtp(timeval*) {
+  if (!clockSynced) Serial.println("# Jam sinkron dengan NTP");
+  clockSynced = true;
+}
+
+/** Jam dari server: dipakai saat lewat USB, atau saat jaringan memblokir NTP. */
+void setClock(int64_t ms) {
+  if (ms < 1735689600000LL) return;  // sebelum 1 Januari 2025: pasti salah
+  if (llabs(ms - epochMs()) >= 400) {
+    timeval tv = {(time_t)(ms / 1000), (suseconds_t)((ms % 1000) * 1000)};
+    settimeofday(&tv, nullptr);
+  }
+  clockSynced = true;
+}
+
+/** Isi waktu data yang diukur sebelum jam sinkron: waktu sekarang dikurangi lamanya sejak diukur. */
+void stamp(Record& rec) {
+  if (!rec.at && clockReady()) rec.at = epochMs() - (uint32_t)(millis() - rec.ms);
 }
 
 String isoTime(int64_t ms) {
@@ -122,12 +229,6 @@ struct Held {
 };
 Held tIn, hIn, tOut;
 
-struct Reading {
-  float tIn, tOut, rh, dew, roc;
-  float volt, amp, watt, va, pf, hz, kwh, vroc;
-  const char* sensor;
-} now;
-
 std::deque<float> temps;
 float prevVolt = NAN, lastKwh = NAN;
 bool pzemSeen = false;
@@ -139,14 +240,15 @@ float dewPoint(float t, float rh) {
   return 243.12f * g / (17.62f - g);
 }
 
-/** Kemiringan garis suhu 60 detik terakhir, °C per menit. Rumusnya sama dengan simulator. */
+/** Kemiringan garis suhu 60 detik terakhir (minimal 5 data), °C per menit. Rumusnya sama dengan simulator. */
 float tempSlope(float t) {
   if (isnan(t)) {
     temps.clear();
     return NAN;
   }
   temps.push_back(t);
-  if (temps.size() > ROC_SAMPLES) temps.pop_front();
+  uint32_t interval = intervalMs();
+  while (temps.size() > max(5UL, ROC_WINDOW_S * 1000UL / interval)) temps.pop_front();
   int n = temps.size();
   if (n < 5) return 0;
   float mx = (n - 1) / 2.0f, my = 0, num = 0, den = 0;
@@ -155,7 +257,7 @@ float tempSlope(float t) {
     num += (i - mx) * (temps[i] - my);
     den += (i - mx) * (i - mx);
   }
-  return num / den * 60000.0f / SAMPLE_MS;
+  return num / den * 60000.0f / interval;
 }
 
 void readSensors() {
@@ -187,48 +289,69 @@ void readSensors() {
   now.hz = pzem.frequency();
   now.kwh = lastKwh = pzem.energy();
   now.va = now.volt * now.amp;
-  now.vroc = isnan(prevVolt) ? 0 : (v - prevVolt) * 1000 / SAMPLE_MS;
+  now.vroc = isnan(prevVolt) ? 0 : (v - prevVolt) * 1000 / intervalMs();
   prevVolt = v;
   now.sensor = "OK";
 }
 
 bool blackout() { return pzemSeen && (isnan(now.volt) || now.volt < 10); }
 
+/** Alarm lokal: batasnya sama dengan server, tetapi diputuskan di sini juga, jadi tetap bekerja tanpa jaringan. */
+Alarm alarmNow = AL_NONE;
+Alarm checkAlarm() {
+  static int rising = 0;
+  Limits l = currentLimits();
+  rising = !isnan(now.roc) && now.roc >= l.rocWarn ? rising + 1 : 0;
+  // Perbandingan dengan NAN selalu salah, jadi sensor yang tidak terbaca tidak memicu alarm batas
+  if (blackout()) return AL_BLACKOUT;
+  if (now.tIn > l.tempMax) return AL_TEMP;
+  if (now.volt < l.voltMin) return AL_VOLT_LOW;
+  if (now.volt > l.voltMax) return AL_VOLT_HIGH;
+  if (l.powerMax > 0 && now.watt > l.powerMax) return AL_POWER;
+  if (now.rh > l.humMax) return AL_HUM_HIGH;
+  if (now.rh < l.humMin) return AL_HUM_LOW;
+  return rising >= ROC_HITS ? AL_RISING : AL_NONE;
+}
+
 void put(JsonObject o, const char* key, float v, int digits) {
   if (isnan(v)) o[key] = nullptr;
   else o[key] = serialized(String(v, digits));
 }
 
-String buildPayload() {
+String buildPayload(const Record& rec, bool buffered) {
   Shared s = snapshot();
   JsonDocument d;
   d["node_id"] = cfg.node;
-  if (clockReady()) d["timestamp_utc"] = isoTime(epochMs());
-  else d["timestamp_utc"] = nullptr;
-  d["is_buffered_data"] = false;
-  d["batch_seq_id"] = ++seq;
+  if (rec.at) d["timestamp_utc"] = isoTime(rec.at);
+  else d["timestamp_utc"] = nullptr;  // server memakai waktu terimanya
+  d["is_buffered_data"] = buffered;
+  d["batch_seq_id"] = rec.seq;
   JsonObject h = d["device_health"].to<JsonObject>();
-  h["power_source_mode"] = blackout() ? "UPS_BACKUP" : "AC_MAINS";
-  h["network_link_type"] = s.mqtt ? "WIFI" : bridgeAlive() ? "USB_SERIAL" : "OFFLINE";
-  if (s.rssi < 0) h["wifi_rssi_dbm"] = s.rssi;
+  h["power_source_mode"] = rec.onUps ? "UPS_BACKUP" : "AC_MAINS";
+  h["network_link_type"] = buffered ? "OFFLINE" : s.mqtt ? "WIFI" : bridgeAlive() ? "USB_SERIAL" : "OFFLINE";
+  if (!buffered && s.rssi < 0) h["wifi_rssi_dbm"] = s.rssi;
   else h["wifi_rssi_dbm"] = nullptr;
   h["pending_queue_files"] = s.queued;
+  h["config_rev"] = currentLimits().rev;
+  d["edge_anomaly_flag"] = rec.alarm != AL_NONE;
+  if (rec.alarm != AL_NONE) d["edge_alarm"] = ALARM_CODE[rec.alarm];
+  else d["edge_alarm"] = nullptr;
   JsonObject t = d["rack_thermal"].to<JsonObject>();
-  put(t, "temp_inlet_c", now.tIn, 1);
-  put(t, "temp_outlet_c", now.tOut, 1);
-  put(t, "humidity_inlet_rh", now.rh, 1);
-  put(t, "dew_point_c", now.dew, 1);
-  put(t, "thermal_roc_c_min", now.roc, 2);
+  put(t, "temp_inlet_c", rec.r.tIn, 1);
+  put(t, "temp_outlet_c", rec.r.tOut, 1);
+  put(t, "humidity_inlet_rh", rec.r.rh, 1);
+  put(t, "dew_point_c", rec.r.dew, 1);
+  put(t, "thermal_roc_c_min", rec.r.roc, 2);
   JsonObject p = d["pre_ups_power"].to<JsonObject>();
-  put(p, "ac_voltage_rms", now.volt, 1);
-  put(p, "ac_current_rms", now.amp, 3);
-  put(p, "active_power_w", now.watt, 1);
-  put(p, "apparent_power_va", now.va, 1);
-  put(p, "power_factor", now.pf, 2);
-  put(p, "ac_frequency_hz", now.hz, 1);
-  put(p, "energy_total_kwh", now.kwh, 3);
-  put(p, "voltage_roc_v_s", now.vroc, 2);
-  p["sensor_status"] = now.sensor;
+  put(p, "ac_voltage_rms", rec.r.volt, 1);
+  put(p, "ac_current_rms", rec.r.amp, 3);
+  put(p, "active_power_w", rec.r.watt, 1);
+  put(p, "apparent_power_va", rec.r.va, 1);
+  put(p, "power_factor", rec.r.pf, 2);
+  put(p, "ac_frequency_hz", rec.r.hz, 1);
+  put(p, "energy_total_kwh", rec.r.kwh, 3);
+  put(p, "voltage_roc_v_s", rec.r.vroc, 2);
+  p["sensor_status"] = rec.r.sensor;
   String out;
   serializeJson(d, out);
   return out;
@@ -238,7 +361,7 @@ String buildPayload() {
 void onStatus(const uint8_t* data, size_t len, bool viaUsb) {
   JsonDocument d;
   if (deserializeJson(d, data, len)) return;
-  syncClock(d["server_time_ms"] | 0LL);
+  if (viaUsb || !clockReady()) setClock(d["server_time_ms"] | 0LL);
   portENTER_CRITICAL(&mux);
   strlcpy(shared.status, d["status"] | "", sizeof(shared.status));
   strlcpy(shared.label, d["label"] | "", sizeof(shared.label));
@@ -246,91 +369,164 @@ void onStatus(const uint8_t* data, size_t len, bool viaUsb) {
   shared.statusAt = millis() | 1;
   if (viaUsb) shared.bridgeAt = millis() | 1;
   portEXIT_CRITICAL(&mux);
+  applyConfig(d["config"]);
 }
 
 // ---------------------------------------------------------------- Antrean offline (hanya dipakai netTask)
-std::deque<String> ramQueue;
+std::deque<Record> ramQueue;
+size_t pendingRam = 0;                  // isi RAM yang sedang dikirim
 uint32_t fileFirst = 1, fileLast = 0;  // nomor file tertua dan terbaru
 int linesInLast = 0;
+volatile bool rebooting = false;
 bool sdOk = false;
 
+/** Tiap node punya folder sendiri, supaya kartu yang dipindah ke node lain tidak membuat datanya terkirim (dan terhapus) atas nama node itu. */
+String queueDir() { return "/queue-" + cfg.node; }
+
 String queuePath(uint32_t n) {
-  char p[40];
-  snprintf(p, sizeof(p), "/queue/batch_%08lu.jsonl", (unsigned long)n);
-  return p;
+  char p[24];
+  snprintf(p, sizeof(p), "/batch_%08lu.jsonl", (unsigned long)n);
+  return queueDir() + p;
+}
+
+void failSd(const char* why) {
+  Serial.printf("# MicroSD %s, data disimpan di RAM\n", why);
+  SD.end();
+  sdOk = false;
+}
+
+/** Kartu yang kurang daya sering bisa dibaca tetapi gagal ditulis, jadi dianggap OK hanya setelah lolos uji tulis. */
+bool probeSd() {
+  String path = queueDir() + "/uji.tmp";
+  String text;
+  while (text.length() < 700) text += "uji tulis INIT ";
+  File f = SD.open(path, FILE_WRITE);
+  if (!f) return false;
+  f.print(text);
+  f.close();
+  f = SD.open(path, FILE_READ);
+  bool ok = f && f.size() == text.length() && f.readString() == text;
+  if (f) f.close();
+  return ok && SD.remove(path);
+}
+
+/**
+ * Jika ESP32 menyala ulang tepat saat kartu ditulis, kartu masih menunggu sisa datanya dan tidak menjawab perintah.
+ * Byte kosong menghabiskan sisa itu; CRC-nya salah, jadi kartu membuang sektor yang setengah jadi.
+ */
+void releaseSd() {
+  pinMode(PIN_SD_CS, OUTPUT);
+  SPI.beginTransaction(SPISettings(400000, MSBFIRST, SPI_MODE0));
+  digitalWrite(PIN_SD_CS, LOW);
+  for (int i = 0; i < 600; i++) SPI.transfer(0xFF);
+  SPI.transfer(0xFD);  // akhir tulis banyak sektor
+  for (int i = 0; i < 600; i++) SPI.transfer(0xFF);
+  digitalWrite(PIN_SD_CS, HIGH);
+  for (int i = 0; i < 20; i++) SPI.transfer(0xFF);
+  SPI.endTransaction();
+}
+
+/** Firmware 1.2 memakai satu folder /queue untuk semua node. Ganti namanya sesuai pemilik data di dalamnya. */
+void adoptOldQueue() {
+  if (!SD.exists("/queue")) return;
+  File dir = SD.open("/queue");
+  String owner, first = dir.getNextFileName();
+  dir.close();
+  if (first.length()) {
+    File f = SD.open(first, FILE_READ);
+    while (f && f.available() && !owner.length()) {
+      JsonDocument d;
+      if (!deserializeJson(d, f.readStringUntil('\n'))) owner = d["node_id"] | "";
+    }
+    if (f) f.close();
+  }
+  if (!owner.length()) owner = cfg.node;
+  String target = "/queue-" + owner;
+  bool moved = !SD.exists(target) && SD.rename("/queue", target);
+  Serial.printf("# Antrean lama milik %s %s\n", owner.c_str(), moved ? "dipisahkan" : "gagal dipisahkan, dibiarkan di /queue");
 }
 
 void openQueue() {
   SPI.begin(18, 19, 23, PIN_SD_CS);
+  releaseSd();
   sdOk = SD.begin(PIN_SD_CS, SPI, 4000000);
-  if (!sdOk) return;
-  if (!SD.exists("/queue")) SD.mkdir("/queue");
+  if (!sdOk) return failSd("tidak terbaca");
+  adoptOldQueue();
+  if (!SD.exists(queueDir())) SD.mkdir(queueDir());
+  if (!probeSd()) return failSd("bisa dibaca tetapi gagal uji tulis");
   uint32_t lo = UINT32_MAX, hi = 0;
-  File dir = SD.open("/queue");
-  for (File f = dir.openNextFile(); f; f = dir.openNextFile()) {
+  // Cukup baca nama file. openNextFile() membuka tiap file dengan menelusuri folder dari awal: ratusan file butuh lebih dari satu menit
+  File dir = SD.open(queueDir());
+  uint32_t seen = 0;
+  for (String name = dir.getNextFileName(); name.length(); name = dir.getNextFileName()) {
     unsigned long n;
-    if (sscanf(f.name(), "batch_%lu.jsonl", &n) == 1) {
+    if (sscanf(name.c_str() + name.lastIndexOf('/') + 1, "batch_%lu.jsonl", &n) == 1) {
       lo = min(lo, (uint32_t)n);
       hi = max(hi, (uint32_t)n);
     }
-    f.close();
+    if (++seen % 64 == 0) vTaskDelay(1);
   }
   dir.close();
+  linesInLast = BATCH_LINES;  // lanjut ke file baru, jangan menambah file lama
   if (hi) {
     fileFirst = lo;
     fileLast = hi;
-    linesInLast = BATCH_LINES;  // lanjut ke file baru, jangan menambah file lama
+  } else {
+    fileFirst = fileLast + 1;
   }
 }
 
 int queueCount() { return (sdOk ? (int)(fileLast + 1 - fileFirst) : 0) + (ramQueue.size() + BATCH_LINES - 1) / BATCH_LINES; }
 
-void enqueue(String line) {
-  line.replace("\"is_buffered_data\":false", "\"is_buffered_data\":true");
-  if (sdOk) {
-    bool fresh = fileLast < fileFirst || linesInLast >= BATCH_LINES;
-    File f = SD.open(queuePath(fresh ? fileLast + 1 : fileLast), FILE_APPEND);
-    if (f && f.println(line) > line.length()) {
-      f.close();
-      if (fresh) {
-        fileLast++;
-        linesInLast = 0;
-      }
-      linesInLast++;
-      return;
-    }
-    if (f) f.close();
-    sdOk = false;
-    Serial.println("# MicroSD gagal ditulis, antrean pindah ke RAM");
+/** Tambah satu baris ke file antrean. Ukuran file dicek ulang karena kartu yang gagal tulis tidak selalu melapor. */
+bool appendSd(const String& line) {
+  bool fresh = fileLast < fileFirst || linesInLast >= BATCH_LINES;
+  String path = queuePath(fresh ? fileLast + 1 : fileLast);
+  File f = SD.open(path, FILE_APPEND);
+  if (!f) return false;
+  size_t before = f.size();
+  f.println(line);
+  f.close();
+  f = SD.open(path, FILE_READ);
+  size_t after = f ? f.size() : 0;
+  if (f) f.close();
+  if (after != before + line.length() + 2) return false;
+  if (fresh) {
+    fileLast++;
+    linesInLast = 0;
   }
-  ramQueue.push_back(line);
-  if (ramQueue.size() > RAM_QUEUE_MAX) ramQueue.pop_front();
+  linesInLast++;
+  return true;
 }
 
-/** Data yang disimpan sebelum jam tersinkron hanya punya millis(); waktunya dihitung mundur dari sekarang. */
+void enqueue(const Record& rec) {
+  if (sdOk && rec.at) {  // data tanpa waktu menunggu di RAM, karena millis() tidak berlaku lagi setelah mati
+    if (appendSd(buildPayload(rec, true))) return;
+    failSd("gagal ditulis");
+  }
+  ramQueue.push_back(rec);
+  // Data tertua dibuang jika penuh, atau jika memori untuk jabat tangan TLS hampir habis
+  if (ramQueue.size() > RAM_QUEUE_MAX || (ramQueue.size() > BATCH_LINES && ESP.getFreeHeap() < 50000)) {
+    ramQueue.pop_front();
+    if (pendingRam) pendingRam--;
+  }
+}
+
+/** Baris rusak (listrik mati saat menulis) atau tanpa waktu dibuang. */
 String finalizeLine(const String& line) {
   JsonDocument d;
-  if (deserializeJson(d, line)) return "";   // baris terpotong karena listrik mati saat menulis
-  if (d["timestamp_utc"].isNull()) {
-    if ((d["_boot"] | 0UL) != bootId || !clockReady()) return "";
-    d["timestamp_utc"] = isoTime(epochMs() - (int64_t)(millis() - (d["_ms"] | 0UL)));
-  }
-  d.remove("_boot");
-  d.remove("_ms");
-  String out;
-  serializeJson(d, out);
-  return out;
+  return deserializeJson(d, line) || d["timestamp_utc"].isNull() ? String() : line;
 }
 
 // ---------------------------------------------------------------- Jaringan
 NetworkClientSecure tls;
 PubSubClient mqtt(tls);
-std::deque<String> unacked;        // sudah dikirim, belum dibalas server
+std::deque<Record> unacked;        // sudah dikirim, belum dibalas server
 String pendingBatch;               // batch_id yang menunggu batch_ack
 bool pendingFromSd = false, batchAcked = false;
-size_t pendingRam = 0;
 uint32_t batchSentAt = 0;
 char pskHex[65];
+volatile bool wifiUp = false;
 
 void makePsk() {
   uint8_t hash[32];
@@ -348,6 +544,7 @@ void onMessage(char* name, byte* data, unsigned int len) {
   }
   JsonDocument d;
   if (deserializeJson(d, data, len)) return;
+  if (d["type"] == "config") return applyConfig(d["config"]);
   if (d["type"] == "batch_ack" && pendingBatch.length() && pendingBatch == (d["batch_id"] | "")) batchAcked = true;
 }
 
@@ -383,10 +580,7 @@ void sendBatch() {
     if (f) f.close();
   } else {
     pendingRam = min((size_t)BATCH_LINES, ramQueue.size());
-    for (size_t i = 0; i < pendingRam; i++) {
-      String l = finalizeLine(ramQueue[i]);
-      if (l.length()) lines.push_back(l);
-    }
+    for (size_t i = 0; i < pendingRam; i++) lines.push_back(buildPayload(ramQueue[i], true));
   }
   pendingBatch = cfg.node + "-" + String(bootId, HEX) + "-" + String(millis());
   batchAcked = lines.empty();        // tidak ada isi yang bisa diselamatkan: langsung buang
@@ -418,6 +612,41 @@ void finishBatch() {
   batchAcked = false;
 }
 
+/** MicroSD yang gagal dicoba lagi berkala. Isi RAM tetap di RAM dan dikirim setelah isi kartu. */
+void retrySd() {
+  static uint32_t last = millis();
+  if (sdOk || pendingBatch.length() || millis() - last < SD_RETRY_MS) return;
+  openQueue();
+  last = millis();
+  if (sdOk) Serial.println("# MicroSD bisa ditulis lagi");
+}
+
+void onWifiDrop(WiFiEvent_t, WiFiEventInfo_t info) {
+  if (!wifiUp) return;
+  wifiUp = false;
+  auto reason = (wifi_err_reason_t)info.wifi_sta_disconnected.reason;
+  Serial.printf("# Wi-Fi putus, alasan %d %s\n", (int)reason, WiFi.disconnectReasonName(reason));
+}
+
+/** Pustaka Wi-Fi berhenti mencoba untuk sebagian alasan putus (misalnya hotspot dimatikan), jadi diulang sendiri. */
+void keepWifi() {
+  static uint32_t lastTry = millis();
+  if (WiFi.status() == WL_CONNECTED) {
+    if (!wifiUp) {
+      wifiUp = true;
+      Serial.printf("# Wi-Fi tersambung, %s\n", WiFi.localIP().toString().c_str());
+      configTime(0, 0, "id.pool.ntp.org", "time.google.com", "time.cloudflare.com");  // minta jam sekarang juga
+    }
+    lastTry = millis();
+    return;
+  }
+  if (millis() - lastTry < WIFI_RETRY_MS) return;
+  lastTry = millis();
+  Serial.printf("# Menyambung ulang ke Wi-Fi %s\n", cfg.ssid.c_str());
+  WiFi.disconnect();
+  WiFi.begin(cfg.ssid.c_str(), cfg.pass.c_str());
+}
+
 void netTask(void*) {
   openQueue();
   makePsk();
@@ -427,41 +656,55 @@ void netTask(void*) {
   mqtt.setSocketTimeout(4);
   bool configured = cfg.ssid.length() && cfg.broker.length() && cfg.key.length();
   if (cfg.ssid.length()) {
+    sntp_set_time_sync_notification_cb(onNtp);
+    WiFi.persistent(false);
     WiFi.mode(WIFI_STA);
-    WiFi.setAutoReconnect(true);
+    WiFi.setAutoReconnect(false);
+    WiFi.onEvent(onWifiDrop, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
     WiFi.begin(cfg.ssid.c_str(), cfg.pass.c_str());
-    configTime(0, 0, "pool.ntp.org", "time.google.com");
   }
   uint32_t lastTry = 0;
-  bool wasOnline = false;
+  bool wasOnline = false, stamped = false;
+  uint32_t onlineSince = 0;
 
   for (;;) {
+    if (cfg.ssid.length()) keepWifi();
+    retrySd();
     bool online = configured && WiFi.status() == WL_CONNECTED && mqtt.loop();
     if (wasOnline && !online) {
       // Pesan yang belum dibalas server mungkin hilang. Server mengabaikan data ganda, jadi aman dikirim ulang.
-      for (auto& l : unacked) enqueue(l);
+      for (auto& rec : unacked) enqueue(rec);
       unacked.clear();
       pendingBatch = "";
       batchAcked = false;
     }
     wasOnline = online;
-    if (!online && configured && WiFi.status() == WL_CONNECTED && millis() - lastTry > 3000) {
+    if (!online && configured && WiFi.status() == WL_CONNECTED && millis() - lastTry > (currentLimits().active ? 3000 : 60000)) {  // node nonaktif memang ditolak broker, cukup coba tiap menit
       connectMqtt();
       lastTry = millis();
       wasOnline = online = mqtt.connected();
     }
 
-    String* item;
+    if (rebooting) {
+      Serial.flush();
+      ESP.restart();
+    }
+    if (!online) onlineSince = millis();
+    if (!stamped && clockReady()) {
+      for (auto& rec : ramQueue) stamp(rec);
+      stamped = true;
+    }
+    Record item;
     while (xQueueReceive(outbox, &item, 0) == pdTRUE) {
-      if (online && mqtt.publish(topic("telemetry").c_str(), item->c_str())) {
-        unacked.push_back(*item);
+      stamp(item);
+      // Tanpa NTP selama 30 detik (diblokir jaringan), data tetap dikirim dan balasan server mengisi jam
+      bool timed = item.at || millis() - onlineSince > 30000;
+      if (online && timed && mqtt.publish(topic("telemetry").c_str(), buildPayload(item, false).c_str())) {
+        unacked.push_back(item);
         if (unacked.size() > 10) unacked.pop_front();
       } else if (!bridgeAlive()) {
-        item->remove(item->length() - 1);
-        *item += ",\"_boot\":" + String(bootId) + ",\"_ms\":" + String(millis()) + "}";
-        enqueue(*item);
+        enqueue(item);
       }
-      delete item;
     }
 
     if (online) {
@@ -486,22 +729,36 @@ void netTask(void*) {
 // ---------------------------------------------------------------- OLED
 String show(float v, int digits) { return isnan(v) ? String("--") : String(v, digits); }
 
+String localClock() {
+  if (!clockReady()) return "--:--:--";
+  time_t s = epochMs() / 1000 + LOCAL_UTC_OFFSET_S;
+  tm t;
+  gmtime_r(&s, &t);
+  char out[12];
+  strftime(out, sizeof(out), "%H:%M:%S", &t);
+  return out;
+}
+
 void draw() {
   if (!oledOk) return;
   Shared s = snapshot();
-  bool fresh = recent(s.statusAt, 12000);
+  Limits l = currentLimits();
+  bool fresh = recent(s.statusAt, max(12000UL, intervalMs() * 3));
   const char* title = "NORMAL";
-  if (blackout()) title = "PLN PADAM";           // diputuskan sendiri oleh node, tanpa menunggu server
+  if (!l.active) title = "NONAKTIF";
+  else if (alarmNow != AL_NONE) title = ALARM_TITLE[alarmNow];  // diputuskan sendiri oleh node, tanpa menunggu server
   else if (!fresh) title = "LOKAL";
   else if (!strcmp(s.status, "CRITICAL")) title = "KRITIS";
   else if (!strcmp(s.status, "WARNING")) title = "PERINGATAN";
-  bool alarm = blackout() || (fresh && strcmp(s.status, "NORMAL") && strcmp(s.status, "PENDING"));
+  bool alarm = !l.active ? false : alarmNow != AL_NONE || (fresh && strcmp(s.status, "NORMAL") && strcmp(s.status, "PENDING"));
 
   oled.clearDisplay();
   oled.setTextColor(SSD1306_WHITE);
   oled.setTextSize(1);
   oled.setCursor(0, 0);
-  oled.print(cfg.node);
+  oled.print(cfg.node.startsWith("INIT-") ? cfg.node.substring(5, 12) : cfg.node.substring(0, 7));
+  oled.setCursor(49, 0);
+  oled.print(localClock());
   oled.setCursor(104, 0);
   oled.print(s.mqtt ? "WIFI" : bridgeAlive() ? " USB" : " OFF");
   if (alarm) {
@@ -518,7 +775,18 @@ void draw() {
   oled.setCursor(0, 44);
   oled.print("In " + show(now.tIn, 1) + "C Out " + show(now.tOut, 1) + "C");
   oled.setCursor(0, 55);
-  if (s.queued) oled.print("Antrean " + String(s.queued) + (s.sdOk ? " file SD" : " blok RAM"));
+  String why;
+  if (alarmNow == AL_TEMP) why = "Suhu " + show(now.tIn, 1) + " > " + show(l.tempMax, 1) + " C";
+  else if (alarmNow == AL_VOLT_LOW) why = "Batas min " + show(l.voltMin, 0) + " V";
+  else if (alarmNow == AL_VOLT_HIGH) why = "Batas maks " + show(l.voltMax, 0) + " V";
+  else if (alarmNow == AL_POWER) why = "Batas rak " + show(l.powerMax, 0) + " W";
+  else if (alarmNow == AL_HUM_HIGH) why = "RH " + show(now.rh, 0) + "% > " + show(l.humMax, 0) + "%";
+  else if (alarmNow == AL_HUM_LOW) why = "RH " + show(now.rh, 0) + "% < " + show(l.humMin, 0) + "%";
+  else if (alarmNow == AL_RISING) why = "Naik " + show(now.roc, 1) + " C/menit";
+  bool turn = epochMs() / 3000 % 2;  // alasan alarm dan jumlah antrean tampil bergantian
+  if (!l.active) oled.print("Diatur dari web");
+  else if (why.length() && (turn || !s.queued)) oled.print(why);
+  else if (s.queued) oled.print("Antrean " + String(s.queued) + (s.sdOk ? " file SD" : " blok RAM"));
   else if (alarm && fresh && s.reason[0]) oled.print(String(s.reason).substring(0, 21));
   else oled.print("RH " + show(now.rh, 0) + "% Embun " + show(now.dew, 1) + "C");
   oled.display();
@@ -532,8 +800,15 @@ void showInfo() {
                 WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString().c_str() : "tidak tersambung");
   Serial.printf("# Broker   : %s:%u, %s\n", cfg.broker.length() ? cfg.broker.c_str() : "(belum diisi)", cfg.port, s.mqtt ? "tersambung" : "putus");
   Serial.printf("# API key  : %s\n", cfg.key.length() ? "terisi" : "(belum diisi)");
-  Serial.printf("# Jam      : %s\n", clockReady() ? isoTime(epochMs()).c_str() : "belum sinkron");
-  Serial.printf("# MicroSD  : %s, antrean %d\n", s.sdOk ? "OK" : "tidak terbaca", s.queued);
+  Serial.printf("# Jam      : %s\n", clockReady() ? (localClock() + " WIB").c_str() : "belum sinkron, waktu data diisi nanti");
+  Serial.printf("# MicroSD  : %s, antrean %d\n", s.sdOk ? "OK" : "tidak terbaca atau gagal ditulis", s.queued);
+  Serial.printf("# Memori   : %u byte bebas, %u data di RAM\n", (unsigned)ESP.getFreeHeap(), (unsigned)ramQueue.size());
+  Limits l = currentLimits();
+  Serial.printf("# Batas    : suhu %.1f C, RH %.0f-%.0f%%, %.0f-%.0f V, daya %.0f W, laju %.1f C/menit\n", l.tempMax, l.humMin, l.humMax,
+                l.voltMin, l.voltMax, l.powerMax, l.rocWarn);
+  Serial.printf("# Node     : %s, tiap %u dtk, pengaturan %lu%s\n", l.active ? "aktif" : "NONAKTIF", l.intervalS, (unsigned long)l.rev,
+                l.rev ? "" : " (nilai awal, belum ada dari server)");
+  Serial.printf("# Alarm    : %s\n", alarmNow == AL_NONE ? "tidak ada" : ALARM_CODE[alarmNow]);
   Serial.printf("# OLED     : %s\n", oledOk ? "OK" : "tidak terbaca");
   Serial.printf("# DHT22    : inlet %s C, outlet %s C\n", show(now.tIn, 1).c_str(), show(now.tOut, 1).c_str());
   Serial.printf("# PZEM     : %s, %s V\n", now.sensor ? now.sensor : "-", show(now.volt, 1).c_str());
@@ -563,8 +838,7 @@ void command(String line) {
     showInfo();
   } else if (cmd == "reboot") {
     Serial.println("# Menyalakan ulang");
-    Serial.flush();
-    ESP.restart();
+    rebooting = true;  // dijalankan netTask, supaya tidak memotong penulisan MicroSD
   } else if (cmd.length()) {
     Serial.println("# Perintah: show | wifi SSID|PASSWORD | broker IP [PORT] | node ID | key APIKEY | reboot");
   }
@@ -577,7 +851,7 @@ void pollSerial() {
     if (c == '\n') {
       command(buffer);
       buffer = "";
-    } else if (c != '\r' && buffer.length() < 600) {
+    } else if (c != '\r' && buffer.length() < 900) {
       buffer += c;
     }
   }
@@ -589,28 +863,41 @@ void setup() {
   Serial.begin(115200);
   bootId = esp_random();
   loadSettings();
+  loadLimits();
   Wire.begin(21, 22);
   Wire.beginTransmission(OLED_ADDR);
   oledOk = Wire.endTransmission() == 0 && oled.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR);
   dhtInlet.begin();
   dhtOutlet.begin();
-  outbox = xQueueCreate(20, sizeof(String*));
+  outbox = xQueueCreate(20, sizeof(Record));
+  // Pustaka SD menunggu kartu tanpa jeda. Batas bawaan 5 detik membuat kartu yang lambat me-reset ESP32 sebelum Wi-Fi menyala
+  esp_task_wdt_config_t watchdog = {30000, 1 << 0, true};
+  esp_task_wdt_reconfigure(&watchdog);
   xTaskCreatePinnedToCore(netTask, "net", 16384, nullptr, 1, nullptr, 0);
   delay(1500);   // DHT22 perlu waktu sejak menyala
 }
 
 void loop() {
   static uint32_t next = millis();
+  static int64_t shownSecond = -1;
   pollSerial();
+  if (limitsChanged) {  // batas baru langsung diperiksa, tidak menunggu giliran berikutnya
+    limitsChanged = false;
+    temps.clear();
+    next = millis();
+  }
   if ((int32_t)(millis() - next) < 0) {
+    if (epochMs() / 1000 != shownSecond) {  // jam di OLED berjalan tiap detik
+      shownSecond = epochMs() / 1000;
+      draw();
+    }
     delay(5);
     return;
   }
-  next += SAMPLE_MS;
+  next += intervalMs();
   readSensors();
-  String* payload = new String(buildPayload());
-  Serial.print("T:");
-  Serial.println(*payload);
-  if (xQueueSend(outbox, &payload, 0) != pdTRUE) delete payload;
-  draw();
+  alarmNow = checkAlarm();
+  Record rec = {clockReady() ? epochMs() : 0, (uint32_t)millis(), ++seq, blackout(), alarmNow, now};
+  Serial.println("T:" + buildPayload(rec, false));
+  if (currentLimits().active) xQueueSend(outbox, &rec, 0);
 }

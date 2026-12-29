@@ -28,4 +28,6 @@ install -m 755 "$SRC/cloud/vm/init-artisan" /usr/local/bin/init-artisan
 install -m 644 "$SRC"/cloud/vm/*.service "$SRC"/cloud/vm/*.timer /etc/systemd/system/
 systemctl daemon-reload
 systemctl restart init-secrets
+# Kolom baru harus ada sebelum kode baru menyala. Pada pemasangan pertama database memang belum siap (lihat first-setup.sh).
+/usr/local/bin/init-artisan migrate --force || echo 'PERINGATAN: migrasi database gagal atau database belum dibuat'
 systemctl enable -q --now init-mqtt init-ai init-penerima init-simulator init-prune.timer

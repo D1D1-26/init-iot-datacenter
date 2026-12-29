@@ -193,6 +193,7 @@ export const METRICS: Metric[] = [
     { key: 'active_power_w', title: 'Daya', unit: 'W', digits: 0, span: 100 },
     { key: 'temp_inlet_c', title: 'Suhu udara masuk', unit: '°C', digits: 1, span: 6 },
     { key: 'temp_outlet_c', title: 'Suhu udara keluar', unit: '°C', digits: 1, span: 8 },
+    { key: 'humidity_inlet_rh', title: 'Kelembapan udara masuk', unit: '%', digits: 0, span: 20 },
     { key: 'ac_current_rms', title: 'Arus', unit: 'A', digits: 2, span: 2 },
     { key: 'anomaly_score', title: 'Skor anomali AI', unit: 'dari 100', digits: 0, span: 100 },
 ];

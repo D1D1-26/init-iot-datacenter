@@ -43,9 +43,11 @@ export function NodeCard({ node }: { node: NocNode }) {
                     {live && finding
                         ? finding.reasons[0]
                         : live
-                          ? r?.model_ready
-                              ? 'AI membandingkan data dengan kebiasaan rak ini.'
-                              : 'Model AI belum dilatih. Batas pasti tetap dijaga.'
+                          ? r?.ai_down
+                              ? 'AI tidak menjawab. Batas pasti tetap dijaga server.'
+                              : r?.model_ready
+                                ? 'AI membandingkan data dengan kebiasaan rak ini.'
+                                : 'Model AI belum dilatih. Batas pasti tetap dijaga.'
                           : node.last_seen_at
                             ? `Data terakhir pukul ${clock(node.last_seen_at)}.`
                             : 'Menunggu data pertama dari node.'}

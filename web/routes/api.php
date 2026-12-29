@@ -6,9 +6,10 @@ use App\Http\Controllers\Api\NocApiController;
 use Illuminate\Support\Facades\Route;
 
 // Jalur HTTP cadangan untuk perangkat. Jalur utama adalah MQTT.
-Route::prefix('v1')->middleware('throttle:120,1')->group(function () {
+Route::prefix('v1')->middleware('throttle:device')->group(function () {
     Route::post('telemetry', [DeviceTelemetryController::class, 'store']);
     Route::post('telemetry/batch', [DeviceTelemetryController::class, 'batch']);
+    Route::get('nodes/{nodeId}/config', [DeviceTelemetryController::class, 'config']);
 });
 
 // Aplikasi mobile: tukar email dan password dengan token Bearer
@@ -35,6 +36,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'throttle:600,1'])->controller(
     Route::middleware('can:admin')->group(function () {
         Route::post('nodes', 'store');
         Route::patch('nodes/{node}', 'update');
+        Route::delete('nodes/{node}', 'destroy');
         Route::post('nodes/{node}/key', 'rotateKey');
         Route::post('nodes/{node}/train', 'train');
         Route::post('simulation', 'simulate');

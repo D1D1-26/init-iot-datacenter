@@ -36,6 +36,7 @@ class Context(BaseModel):
     node_id: str
     ts: float
     blackout: bool
+    window_s: float | None = None
 
 
 class PredictIn(BaseModel):

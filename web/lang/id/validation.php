@@ -19,6 +19,7 @@ return [
     'attributes' => [
         'name' => 'Nama', 'node_id' => 'Node ID', 'building_id' => 'Gedung', 'department_room' => 'Ruangan',
         'server_tier_role' => 'Peran server', 'cooling_profile' => 'Pendingin', 'temp_limit_c' => 'Batas suhu',
+        'humidity_min' => 'Kelembapan minimum', 'humidity_max' => 'Kelembapan maksimum', 'sample_interval_s' => 'Interval kirim',
         'volt_min' => 'Tegangan minimum', 'volt_max' => 'Tegangan maksimum', 'power_limit_w' => 'Batas daya',
         'password' => 'Password', 'note' => 'Catatan', 'email' => 'Email',
     ],

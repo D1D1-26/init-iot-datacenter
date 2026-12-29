@@ -11,7 +11,8 @@ Route::middleware('guest')->group(function () {
     Route::get('login', [AuthenticatedSessionController::class, 'create'])
         ->name('login');
 
-    Route::post('login', [AuthenticatedSessionController::class, 'store']);
+    Route::post('login', [AuthenticatedSessionController::class, 'store'])
+        ->middleware('throttle:20,1'); // per alamat, melengkapi kunci 5 kali gagal per akun
 });
 
 Route::middleware('auth')->group(function () {

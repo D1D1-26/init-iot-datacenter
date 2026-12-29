@@ -26,6 +26,8 @@ class TelemetryPayload
         public readonly bool $buffered,
         public readonly ?int $seq,
         public readonly array $health,
+        public readonly ?bool $edgeFlag,
+        public readonly ?string $edgeAlarm,
     ) {}
 
     /** @throws ValidationException */
@@ -41,6 +43,9 @@ class TelemetryPayload
             'device_health.network_link_type' => ['nullable', 'string', 'max:20'],
             'device_health.wifi_rssi_dbm' => ['nullable', 'integer', 'between:-130,0'],
             'device_health.pending_queue_files' => ['nullable', 'integer', 'min:0'],
+            'device_health.config_rev' => ['nullable', 'integer', 'min:0'],
+            'edge_anomaly_flag' => ['nullable', 'boolean'],
+            'edge_alarm' => ['nullable', 'string', 'max:40', 'regex:/^[A-Z_]+$/'],
             'rack_thermal' => ['required', 'array'],
             'pre_ups_power' => ['required', 'array'],
             'pre_ups_power.sensor_status' => ['nullable', 'in:OK,NO_RESPONSE,NOT_DETECTED'],
@@ -69,6 +74,8 @@ class TelemetryPayload
             (bool) ($data['is_buffered_data'] ?? false),
             $data['batch_seq_id'] ?? null,
             $data['device_health'] ?? [],
+            isset($data['edge_anomaly_flag']) ? (bool) $data['edge_anomaly_flag'] : null,
+            $data['edge_alarm'] ?? null,
         );
     }
 

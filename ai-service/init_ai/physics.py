@@ -43,7 +43,7 @@ class RackSim:
         self.delta_t = 10.0
         self.load = 1.0
         self.energy = 12.0
-        self.temps = deque(maxlen=max(2, round(60 / interval)))
+        self.temps = deque(maxlen=max(5, round(60 / interval)))
         self.prev_v = None
         self.last = None
 

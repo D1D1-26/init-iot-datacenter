@@ -85,12 +85,67 @@ class NocApiTest extends TestCase
     public function test_admin_registers_node_and_key_is_shown_once(): void
     {
         $this->actingAs($this->admin);
-        $body = ['node_id' => 'INIT-NODE-05', 'name' => 'Rak 5', 'building_id' => 'B', 'department_room' => 'R', 'server_tier_role' => 'S', 'cooling_profile' => 'C'];
+        $body = ['node_id' => 'INIT-NODE-05', 'name' => 'Rak 5', 'building_id' => 'B', 'department_room' => 'R', 'server_tier_role' => 'S', 'cooling_profile' => 'PAC_24H'];
         $key = $this->postJson('/api/v1/nodes', $body)->assertCreated()->json('api_key');
         $this->assertSame(hash('sha256', $key), Node::where('node_id', 'INIT-NODE-05')->value('api_key_hash'));
         $this->assertStringNotContainsString($key, $this->getJson('/api/v1/nodes')->getContent());
         $this->postJson('/api/v1/nodes', $body)->assertJsonValidationErrorFor('node_id');
         $this->patchJson('/api/v1/nodes/INIT-NODE-05', ['temp_limit_c' => 32])->assertJsonPath('node.temp_limit_c', 32);
+    }
+
+    public function test_saving_limits_pushes_them_to_the_device(): void
+    {
+        $this->actingAs($this->admin);
+        $sent = [];
+        $this->mock(MqttPublisher::class)->shouldReceive('sendConfig')->andReturnUsing(function (Node $n) use (&$sent) {
+            $sent[] = $n->deviceConfig();
+        });
+        $this->patchJson('/api/v1/nodes/INIT-NODE-02', ['temp_limit_c' => 30.5, 'humidity_max' => 70, 'sample_interval_s' => 10, 'cooling_profile' => 'AC_SPLIT'])
+            ->assertOk()->assertJsonPath('node.temp_limit_c', 30.5)->assertJsonPath('node.config_synced', null);
+        $this->assertSame([30.5, 70.0, 10, 1.2, true], [$sent[0]['temp_limit_c'], $sent[0]['humidity_max'], $sent[0]['sample_interval_s'], $sent[0]['thermal_roc_warn'], $sent[0]['active']]);
+
+        $this->patchJson('/api/v1/nodes/INIT-NODE-02', ['name' => 'Nama baru'])->assertOk();
+        $this->assertCount(1, $sent, 'Ganti nama tidak perlu dikirim ke perangkat');
+
+        $this->node->refresh()->update(['latest' => ['health' => ['config_rev' => $sent[0]['rev']]]]);
+        $this->getJson('/api/v1/nodes/INIT-NODE-02')->assertJsonPath('node.config_synced', true);
+        foreach (['temp_limit_c' => 99, 'humidity_min' => 70, 'sample_interval_s' => 1, 'cooling_profile' => 'KIPAS'] as $field => $bad) {
+            $this->patchJson('/api/v1/nodes/INIT-NODE-02', [$field => $bad])->assertJsonValidationErrorFor($field);
+        }
+    }
+
+    public function test_settings_are_saved_even_when_broker_is_down(): void
+    {
+        $this->mock(MqttPublisher::class)->shouldReceive('sendConfig')->once()->andThrow(new \RuntimeException('mati'));
+        $this->actingAs($this->admin)->patchJson('/api/v1/nodes/INIT-NODE-02', ['temp_limit_c' => 31])->assertOk();
+        $this->assertSame(31.0, $this->node->refresh()->temp_limit_c);
+    }
+
+    public function test_deactivating_a_node_tells_the_device_and_closes_its_incidents(): void
+    {
+        $incident = $this->incident();
+        $this->mock(MqttPublisher::class)->shouldReceive('sendConfig')->once()->withArgs(fn (Node $n) => $n->deviceConfig()['active'] === false);
+        $this->actingAs($this->admin)->patchJson('/api/v1/nodes/INIT-NODE-02', ['is_active' => false])->assertJsonPath('node.status', 'PENDING');
+        $this->assertNotNull($incident->refresh()->cleared_at);
+        $this->getJson('/api/v1/overview')->assertJsonCount(0, 'nodes')->assertJsonCount(0, 'incidents');
+    }
+
+    public function test_only_a_node_without_history_can_be_deleted(): void
+    {
+        $this->makeNode('SALAH-KETIK', false);
+        $used = $this->makeNode('INIT-NODE-01', false);
+        $used->update(['last_seen_at' => now()]);
+        $this->actingAs($this->technician)->deleteJson('/api/v1/nodes/SALAH-KETIK')->assertForbidden();
+        $this->actingAs($this->admin)->deleteJson('/api/v1/nodes/SALAH-KETIK')->assertOk();
+        $this->deleteJson('/api/v1/nodes/INIT-NODE-01')->assertUnprocessable();
+        $this->deleteJson('/api/v1/nodes/INIT-NODE-02')->assertUnprocessable();
+        $this->assertSame(['INIT-NODE-01', 'INIT-NODE-02'], Node::orderBy('node_id')->pluck('node_id')->all());
+    }
+
+    public function test_the_last_admin_cannot_delete_the_account(): void
+    {
+        $this->actingAs($this->admin)->delete('/settings/profile', ['password' => 'password'])->assertSessionHasErrors('password');
+        $this->assertNotNull($this->admin->fresh());
     }
 
     public function test_only_simulated_nodes_can_be_controlled(): void

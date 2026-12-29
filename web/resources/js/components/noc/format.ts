@@ -12,6 +12,8 @@ const LABELS: Record<string, string> = {
     THERMAL_ANOMALY_RISK: 'Risiko panas berlebih',
     AIRFLOW_RESTRICTION: 'Aliran udara terhambat',
     CONDENSATION_RISK: 'Risiko kondensasi',
+    HUMIDITY_HIGH: 'Udara terlalu lembap',
+    HUMIDITY_LOW: 'Udara terlalu kering',
     NON_POWER_SERVER_DOWN: 'Server mati, listrik normal',
     LOAD_DROP: 'Beban turun tidak wajar',
     LOAD_SPIKE: 'Beban naik tidak wajar',
@@ -25,11 +27,25 @@ const LABELS: Record<string, string> = {
 export const FAMILIES: Record<Family, string> = {
     power: 'Listrik',
     thermal: 'Suhu',
+    humidity: 'Kelembapan',
     server: 'Server',
     sensor: 'Sensor',
     connectivity: 'Jaringan',
     pattern: 'Pola',
 };
+
+/** Alarm yang diputuskan sendiri oleh perangkat (firmware ESP32 dan simulator). */
+const EDGE_ALARMS: Record<string, string> = {
+    BLACKOUT: 'listrik padam',
+    TEMP_HIGH: 'suhu di atas batas',
+    TEMP_RISING: 'suhu naik cepat',
+    VOLT_LOW: 'tegangan di bawah batas',
+    VOLT_HIGH: 'tegangan di atas batas',
+    POWER_HIGH: 'daya di atas batas',
+    HUMIDITY_HIGH: 'kelembapan di atas batas',
+    HUMIDITY_LOW: 'kelembapan di bawah batas',
+};
+export const edgeText = (code: string | null | undefined) => (code ? (EDGE_ALARMS[code] ?? code) : 'tidak ada');
 
 export const labelText = (label: string | null | undefined) => (label ? (LABELS[label] ?? label) : 'Belum ada data');
 export const familyOf = (value: string) => FAMILIES[value as Family] ?? value;

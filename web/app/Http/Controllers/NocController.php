@@ -34,6 +34,7 @@ class NocController extends Controller
     {
         return Inertia::render('noc/nodes', [
             'broker' => ['host' => config('init.mqtt.public_host') ?: LanAddress::detect(), 'port' => config('init.mqtt.tls_port')],
+            'profiles' => config('init.cooling_profiles'),
         ]);
     }
 

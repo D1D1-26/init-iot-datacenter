@@ -12,7 +12,7 @@ use Illuminate\Validation\ValidationException;
 /** Jalur tunggal untuk semua data node, baik lewat MQTT maupun HTTP. */
 class TelemetryIngestor
 {
-    public function __construct(private AiClient $ai, private IncidentManager $incidents) {}
+    public function __construct(private AiClient $ai, private IncidentManager $incidents, private FallbackGuard $guard) {}
 
     /** @return array|null pesan status untuk node, atau null jika data ditolak */
     public function live(Node $node, mixed $payload, string $via = 'mqtt'): ?array
@@ -29,26 +29,33 @@ class TelemetryIngestor
             return $this->refuse($node, 'REPLAY_REJECTED', 'Data lama dikirim ulang: '.$at->toISOString(), $via);
         }
 
-        $result = $this->ai->predict($node, $data->reading, $at->getPreciseTimestamp(3) / 1000, $this->context($node, $now));
+        $result = $this->ai->predict($node, $data->reading, $at->getPreciseTimestamp(3) / 1000, $this->context($node, $now))
+            ?? $this->guard->evaluate($node, $data->reading);
         Telemetry::insertOrIgnore($this->row($node, $data, $at, $result));
         $node->update([
-            'status' => $result['status'] ?? 'PENDING', 'label' => $result['label'] ?? 'AI_UNAVAILABLE',
+            'status' => $result['status'], 'label' => $result['label'],
             'last_recorded_at' => $at, 'last_seen_at' => $now,
-            'latest' => $data->reading + ['health' => $data->health, 'blackout' => $this->isBlackout($data->reading)] + [
-                'anomaly_score' => $result['anomaly_score'] ?? null,
-                'time_to_critical_min' => $result['time_to_critical_min'] ?? null,
-                'model_ready' => $result['model_ready'] ?? false,
-                'findings' => $result['findings'] ?? [],
+            'latest' => $data->reading + ['health' => $data->health, 'blackout' => FallbackGuard::isBlackout($data->reading)] + [
+                'anomaly_score' => $result['anomaly_score'],
+                'time_to_critical_min' => $result['time_to_critical_min'],
+                'model_ready' => $result['model_ready'],
+                'ai_down' => $result['ai_down'] ?? false,
+                'edge_anomaly_flag' => $data->edgeFlag,
+                'edge_alarm' => $data->edgeAlarm,
+                'findings' => $result['findings'],
             ],
         ]);
         $this->incidents->nodeOnline($node);
-        $news = $result && $this->incidents->sync($node, $result, $at);
+        $news = $this->incidents->sync($node, $result, $at);
+
+        $config = $node->deviceConfig();
 
         return [
-            'status' => $node->status, 'label' => $node->label, 'score' => $result['anomaly_score'] ?? null,
+            'status' => $node->status, 'label' => $node->label, 'score' => $result['anomaly_score'],
             'reason' => Str::limit(Str::ascii($result['findings'][0]['reasons'][0] ?? ''), 60, ''),
             'alert' => $news, 'server_time_ms' => (int) CarbonImmutable::now()->getPreciseTimestamp(3),
-        ];
+            // Perangkat yang melewatkan kiriman langsung menyusul di sini, pada telemetri berikutnya
+        ] + ($config['rev'] === ($data->health['config_rev'] ?? null) ? [] : ['config' => $config]);
     }
 
     /** @return int jumlah baris baru yang tersimpan */
@@ -70,10 +77,11 @@ class TelemetryIngestor
         usort($rows, fn ($a, $b) => $a->recordedAt <=> $b->recordedAt);
 
         $results = $this->ai->predictBackfill($node, array_map(
-            fn ($d) => ['ts' => $d->recordedAt->getPreciseTimestamp(3) / 1000, 'reading' => $d->reading], $rows)) ?? [];
+            fn ($d) => ['ts' => $d->recordedAt->getPreciseTimestamp(3) / 1000, 'reading' => $d->reading], $rows))
+            ?? array_map(fn ($d) => $this->guard->evaluate($node, $d->reading), $rows);
         $saved = Telemetry::insertOrIgnore(array_map(
-            fn ($d, $i) => $this->row($node, $d, $d->recordedAt, $results[$i] ?? null, true), $rows, array_keys($rows)));
-        if ($saved && $results) {
+            fn ($d, $i) => $this->row($node, $d, $d->recordedAt, $results[$i], true), $rows, array_keys($rows)));
+        if ($saved) {
             $this->incidents->recordBackfill($node, array_map(
                 fn ($d, $i) => ['at' => $d->recordedAt, 'result' => $results[$i]], $rows, array_keys($rows)));
         }
@@ -102,27 +110,29 @@ class TelemetryIngestor
         return null;
     }
 
-    private function isBlackout(array $r): bool
-    {
-        return $r['sensor_status'] === 'NO_RESPONSE' || ($r['ac_voltage_rms'] !== null && $r['ac_voltage_rms'] < 10);
-    }
-
     /** Keadaan node lain yang masih aktif, untuk membedakan padam lokal dan padam total. */
     private function context(Node $node, CarbonImmutable $now): array
     {
         return Node::where('id', '!=', $node->id)->where('is_active', true)
-            ->where('last_recorded_at', '>=', $now->subSeconds(10))->get(['node_id', 'latest', 'last_recorded_at'])
-            ->filter(fn (Node $n) => ($n->latest['sensor_status'] ?? '') !== 'NOT_DETECTED')
+            ->where('last_recorded_at', '>=', $now->subMinutes(2))->get(['node_id', 'latest', 'last_recorded_at', 'sample_interval_s'])
+            ->filter(fn (Node $n) => ($n->latest['sensor_status'] ?? '') !== 'NOT_DETECTED'
+                && $n->last_recorded_at->gte($now->subSeconds($this->contextWindow($n))))
             ->map(fn (Node $n) => [
                 'node_id' => $n->node_id, 'ts' => $n->last_recorded_at->getPreciseTimestamp(3) / 1000,
-                'blackout' => (bool) ($n->latest['blackout'] ?? false),
+                'blackout' => (bool) ($n->latest['blackout'] ?? false), 'window_s' => $this->contextWindow($n),
             ])->values()->all();
     }
 
-    private function row(Node $node, TelemetryPayload $d, CarbonImmutable $at, ?array $result, bool $buffered = false): array
+    /** Data node lain masih dianggap terkini selama dua kali interval kirimnya. */
+    private function contextWindow(Node $node): int
+    {
+        return max(10, 2 * $node->sample_interval_s);
+    }
+
+    private function row(Node $node, TelemetryPayload $d, CarbonImmutable $at, array $result, bool $buffered = false): array
     {
         $r = $d->reading;
-        if ($this->isBlackout($r)) {
+        if (FallbackGuard::isBlackout($r)) {
             // PZEM ikut mati saat AC padam, jadi nilainya kosong. Untuk grafik, artinya 0.
             $r = array_merge($r, ['ac_voltage_rms' => 0, 'ac_current_rms' => 0, 'active_power_w' => 0]);
         }
@@ -130,9 +140,8 @@ class TelemetryIngestor
         return $r + [
             'node_id' => $node->id, 'recorded_at' => $at->format('Y-m-d H:i:s.vP'), 'created_at' => now(),
             'is_buffered' => $buffered || $d->buffered, 'seq' => $d->seq,
-            'wifi_rssi_dbm' => $d->health['wifi_rssi_dbm'] ?? null,
-            'status' => $result['status'] ?? null, 'label' => $result['label'] ?? null,
-            'anomaly_score' => $result['anomaly_score'] ?? null,
+            'wifi_rssi_dbm' => $d->health['wifi_rssi_dbm'] ?? null, 'edge_alarm' => $d->edgeFlag,
+            'status' => $result['status'], 'label' => $result['label'], 'anomaly_score' => $result['anomaly_score'],
         ];
     }
 }

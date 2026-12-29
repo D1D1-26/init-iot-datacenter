@@ -28,6 +28,8 @@ CATALOG = {
     "THERMAL_ANOMALY_RISK": ("thermal", "Termal", "Cek AC/PAC ruangan dan pintu lorong dingin. Siapkan pendingin cadangan."),
     "AIRFLOW_RESTRICTION": ("thermal", "Termal", "Panas per kW naik. Cek kipas server, filter debu, dan ventilasi rak yang tertutup."),
     "CONDENSATION_RISK": ("thermal", "Termal", "Suhu mendekati titik embun. Naikkan suhu AC atau nyalakan dehumidifier."),
+    "HUMIDITY_HIGH": ("humidity", "Kelembapan ruangan", "Nyalakan dehumidifier, lalu cek saluran air AC dan pintu ruangan."),
+    "HUMIDITY_LOW": ("humidity", "Kelembapan ruangan", "Udara terlalu kering. Nyalakan humidifier dan pakai gelang antistatis."),
     "NON_POWER_SERVER_DOWN": ("server", "Non-listrik (server)", "Listrik normal tetapi beban hilang. Cek server: crash, shutdown, atau PSU."),
     "LOAD_DROP": ("server", "Non-listrik (server)", "Beban turun tidak wajar. Cek apakah sebagian server atau PSU mati."),
     "LOAD_SPIKE": ("server", "Non-listrik (server)", "Beban naik tidak wajar. Cek proses server dan perangkat baru di rak."),
@@ -66,7 +68,7 @@ class Engine:
                  context: list[dict] | None = None, backfill=False, scored: dict | None = None) -> dict:
         """
         ts      : waktu pembacaan (epoch detik)
-        context : pembacaan terakhir node lain [{"node_id", "ts", "blackout"}]
+        context : pembacaan terakhir node lain [{"node_id", "ts", "blackout", "window_s" (opsional)}]
         backfill: data susulan dari MicroSD, dinilai tanpa mengubah riwayat live
         scored  : skor model yang sudah dihitung (dipakai evaluasi supaya cepat)
         """
@@ -128,7 +130,7 @@ class Engine:
     # --- Lapis 1 (dan 4 untuk listrik padam) -------------------------------
     def _power_rules(self, r, black, ts, lim, context, add):
         if black:
-            near = [c for c in context if abs(ts - c["ts"]) <= S.CORRELATION_WINDOW_S]
+            near = [c for c in context if abs(ts - c["ts"]) <= (c.get("window_s") or S.CORRELATION_WINDOW_S)]
             if not near:
                 add("POWER_BLACKOUT_PRE_UPS", "CRITICAL", "guardrail",
                     "Tegangan sebelum UPS 0 V, node hidup dari daya cadangan")
@@ -144,24 +146,29 @@ class Engine:
         v, w = r.get("ac_voltage_rms"), r.get("active_power_w")
         if v is not None and v < lim["volt_min"]:
             add("VOLTAGE_SAG", "CRITICAL" if v < lim["volt_min"] - 25 else "WARNING", "guardrail",
-                f"Tegangan {v:.1f} V di bawah batas {lim['volt_min']:.0f} V")
+                f"Tegangan {v:.1f} V di bawah batas {lim['volt_min']:g} V")
         if v is not None and v > lim["volt_max"]:
             add("OVERVOLTAGE", "CRITICAL" if v > lim["volt_max"] + 15 else "WARNING", "guardrail",
-                f"Tegangan {v:.1f} V di atas batas {lim['volt_max']:.0f} V")
+                f"Tegangan {v:.1f} V di atas batas {lim['volt_max']:g} V")
         if w is not None and lim["power_limit_w"] and w > lim["power_limit_w"]:
             add("LOAD_SPIKE", "CRITICAL", "guardrail",
-                f"Daya {w:.0f} W melebihi batas rak {lim['power_limit_w']:.0f} W")
+                f"Daya {w:.0f} W melebihi batas rak {lim['power_limit_w']:g} W")
 
     def _thermal_rules(self, node_id, r, lim, backfill, add):
         t, dew, roc = r.get("temp_inlet_c"), r.get("dew_point_c"), r.get("thermal_roc_c_min") or 0.0
+        h = r.get("humidity_inlet_rh")
+        if h is not None and h > lim["humidity_max"]:
+            add("HUMIDITY_HIGH", "WARNING", "guardrail", f"Kelembapan {h:.0f}% di atas batas {lim['humidity_max']:g}%")
+        if h is not None and h < lim["humidity_min"]:
+            add("HUMIDITY_LOW", "WARNING", "guardrail", f"Kelembapan {h:.0f}% di bawah batas {lim['humidity_min']:g}%")
         if t is None:
             return
         if t > lim["temp_limit_c"]:
             add("THERMAL_ANOMALY_RISK", "CRITICAL", "guardrail",
-                f"Suhu inlet {t:.1f} °C melebihi batas {lim['temp_limit_c']:.0f} °C")
+                f"Suhu inlet {t:.1f} °C melebihi batas {lim['temp_limit_c']:g} °C")
         if not backfill:
-            self.roc_hits[node_id].append(roc >= S.THERMAL_ROC_WARN)
-            if roc >= S.THERMAL_ROC_WARN and sum(self.roc_hits[node_id]) >= S.PERSIST_HITS:
+            self.roc_hits[node_id].append(roc >= lim["thermal_roc_warn"])
+            if roc >= lim["thermal_roc_warn"] and sum(self.roc_hits[node_id]) >= S.PERSIST_HITS:
                 add("THERMAL_ANOMALY_RISK", "WARNING", "guardrail", f"Suhu inlet naik cepat, {roc:.1f} °C per menit")
         if dew is not None and t - dew < S.CONDENSATION_SPREAD_C:
             add("CONDENSATION_RISK", "WARNING", "guardrail",

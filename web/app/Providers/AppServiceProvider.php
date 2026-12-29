@@ -6,10 +6,12 @@ use App\Models\SecurityEvent;
 use App\Models\User;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Lockout;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
@@ -25,6 +27,12 @@ class AppServiceProvider extends ServiceProvider
         if (str_starts_with((string) config('app.url'), 'https://')) {
             URL::forceScheme('https');
         }
+
+        // Banyak node bisa memakai satu alamat internet, jadi jatahnya per node, dengan batas atas per alamat
+        RateLimiter::for('device', fn (Request $r) => [
+            Limit::perMinute(120)->by('node|'.$r->ip().'|'.$r->header('X-Node-Id')),
+            Limit::perMinute(1200)->by('ip|'.$r->ip()),
+        ]);
 
         Gate::define('admin', fn (User $user) => $user->isAdmin());
 

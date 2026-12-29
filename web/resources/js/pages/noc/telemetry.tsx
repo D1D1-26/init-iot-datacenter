@@ -9,19 +9,39 @@ import type { NocNode, SeriesResponse } from '@/types/noc';
 import { Head } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
 
+/** Palet warna hanya punya 8 warna yang mudah dibedakan. */
+const MAX_SHOWN = 8;
+
+/** Warna mengikuti node. Jika warnanya sudah dipakai node lain yang tampil, ambil yang masih bebas. */
+function pickColors(nodes: NocNode[], shown: NocNode[]): Record<string, string> {
+    const used = new Set<number>();
+    return Object.fromEntries(
+        shown.map((n) => {
+            let slot = nodes.indexOf(n) % MAX_SHOWN;
+            while (used.has(slot)) slot = (slot + 1) % MAX_SHOWN;
+            used.add(slot);
+            return [n.node_id, seriesColor(slot)];
+        }),
+    );
+}
+
 export default function Telemetry() {
     const { data: list } = usePoll<{ nodes: NocNode[] }>('nodes', 15000);
-    const [hidden, setHidden] = useState<string[]>([]);
+    const [picked, setPicked] = useState<string[] | null>(null);
     const [range, setRange] = useState('15m');
 
-    const nodes = useMemo(() => (list?.nodes ?? []).filter((n) => n.is_active).slice(0, 8), [list]);
-    const shown = nodes.filter((n) => !hidden.includes(n.node_id));
-    const colors = useMemo(() => Object.fromEntries(nodes.map((n, i) => [n.node_id, seriesColor(i)])), [nodes]);
+    const nodes = useMemo(() => (list?.nodes ?? []).filter((n) => n.is_active), [list]);
+    const shown = picked ? nodes.filter((n) => picked.includes(n.node_id)) : nodes.slice(0, MAX_SHOWN);
+    const full = shown.length >= MAX_SHOWN;
+    const colors = useMemo(() => pickColors(nodes, shown), [nodes, shown]);
     const { data, error } = usePoll<SeriesResponse>(
         shown.length ? `comparison?nodes=${shown.map((n) => n.node_id).join(',')}&range=${range}` : null,
         range === '5m' || range === '15m' ? 3000 : 15000,
     );
-    const toggle = (id: string) => setHidden((h) => (h.includes(id) ? h.filter((x) => x !== id) : [...h, id]));
+    const toggle = (id: string) => {
+        const ids = shown.map((n) => n.node_id);
+        setPicked(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
+    };
 
     return (
         <AppLayout breadcrumbs={[{ title: 'Telemetri', href: '/telemetri' }]}>
@@ -34,12 +54,13 @@ export default function Telemetry() {
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <div className="flex flex-wrap gap-2" role="group" aria-label="Pilih node">
                         {nodes.map((n) => {
-                            const on = !hidden.includes(n.node_id);
+                            const on = shown.includes(n);
                             return (
                                 <button
                                     key={n.node_id}
                                     type="button"
                                     aria-pressed={on}
+                                    disabled={!on && full}
                                     onClick={() => toggle(n.node_id)}
                                     className={cn(
                                         'focus-visible:ring-ring bg-card flex min-h-10 items-center gap-2 rounded-md border px-3 text-sm font-medium outline-none focus-visible:ring-2',
@@ -52,6 +73,11 @@ export default function Telemetry() {
                             );
                         })}
                     </div>
+                    {nodes.length > MAX_SHOWN && (
+                        <p className="text-muted-foreground text-sm">
+                            {shown.length} dari {nodes.length} node tampil, maksimal {MAX_SHOWN}.
+                        </p>
+                    )}
                     <RangePicker value={range} onChange={setRange} />
                 </div>
                 <PollError message={error} />

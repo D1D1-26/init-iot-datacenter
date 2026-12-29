@@ -15,7 +15,15 @@ return [
         'public_host' => env('MQTT_PUBLIC_HOST'), // alamat broker untuk ESP32; kosong = IP laptop
     ],
 
-    'offline_after' => 15,       // detik tanpa data sampai node dianggap offline
+    // Profil pendingin menentukan laju naik suhu (°C/menit) yang sudah dianggap tidak wajar.
+    // Ruang PAC suhunya stabil; AC split naik turun mengikuti kompresor; tanpa AC mengikuti cuaca.
+    'cooling_profiles' => [
+        'PAC_24H' => ['name' => 'AC presisi (PAC) 24 jam', 'roc_warn' => 0.8],
+        'AC_SPLIT' => ['name' => 'AC split biasa', 'roc_warn' => 1.2],
+        'NO_AC' => ['name' => 'Tanpa AC', 'roc_warn' => 2.0],
+    ],
+
+    'offline_after' => 15,       // batas paling cepat; node dengan interval panjang mendapat waktu lebih lama
     'clear_after' => 15,         // detik normal sampai insiden dianggap selesai
     'max_clock_drift' => 120,    // detik selisih jam yang masih diterima (anti-replay)
     'max_backfill_days' => 7,

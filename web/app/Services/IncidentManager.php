@@ -71,7 +71,7 @@ class IncidentManager
         $node->update(['status' => 'OFFLINE', 'label' => 'NODE_OFFLINE']);
         $this->record($node, [
             'family' => 'connectivity', 'label' => 'NODE_OFFLINE', 'severity' => 'WARNING', 'layer' => 'server',
-            'root_cause' => 'Jaringan', 'reasons' => ['Tidak ada data lebih dari '.config('init.offline_after').' detik'],
+            'root_cause' => 'Jaringan', 'reasons' => ['Tidak ada data lebih dari '.$node->offlineAfter().' detik'],
             'recommendation' => 'Cek Wi-Fi dan daya node. Data selama offline disimpan node dan dikirim saat tersambung.',
         ], now(), null, null);
     }
@@ -111,6 +111,12 @@ class IncidentManager
                 ]);
             }
         }
+    }
+
+    /** Node dinonaktifkan: gangguannya tidak lagi dipantau, jadi tidak boleh menggantung sebagai aktif. */
+    public function closeAll(Node $node): void
+    {
+        Incident::where('node_id', $node->id)->whereNull('cleared_at')->get()->each(fn (Incident $i) => $this->close($i, now()));
     }
 
     private function close(Incident $incident, CarbonInterface $at): void

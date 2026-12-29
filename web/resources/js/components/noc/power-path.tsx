@@ -29,7 +29,7 @@ export function PowerPath({ node, large = false }: { node: NocNode; large?: bool
     const unread = !dead && r.sensor_status === 'NOT_DETECTED';
     const power: Tone = unread ? 'off' : tone('power');
     const server: Tone = unread ? 'off' : tone('server');
-    const air: Tone = !dead && r.temp_inlet_c === null ? 'off' : tone('thermal');
+    const air: Tone = !dead && r.temp_inlet_c === null ? 'off' : tone('thermal', 'humidity');
     const UpsIcon = blackout ? BatteryCharging : BatteryFull;
 
     const stops = [

@@ -70,6 +70,17 @@ Password tidak tampil saat diketik dan hanya disimpan di ESP32.
 .\.venv\Scripts\python.exe firmware\serial_bridge.py --show
 ```
 
+### Jika ada lebih dari satu ESP32
+
+Tambahkan `--node`. Port COM dicari otomatis dari node ID yang tersimpan di ESP32, jadi boleh tersambung bersamaan.
+
+```powershell
+.\.venv\Scripts\python.exe firmware\serial_bridge.py --wifi --node INIT-NODE-05
+.\.venv\Scripts\python.exe firmware\serial_bridge.py --show --node INIT-NODE-05
+```
+
+`INIT-NODE-05` hanya terdaftar di cloud. Rangkaian dan pinnya sama dengan `INIT-NODE-01`. Kuncinya ada di `firmware/credentials.cloud.INIT-NODE-05.json` (tidak ikut Git). Untuk ESP32 yang baru diisi firmware, sebutkan portnya sekali: `--setup --cloud --node INIT-NODE-05 --port COM5`.
+
 ### Jika jaringan atau IP laptop berubah
 
 Wajib dilakukan di lokasi Expo:
@@ -101,7 +112,7 @@ Tekan "Kembalikan semua ke normal" di antara langkah. Pemulihan listrik ±15 det
 
 - MQTT dengan topik per node, pesan *last will*, dan QoS 1 untuk perintah.
 - Firmware memakai dua inti ESP32: satu membaca sensor, satu mengurus jaringan.
-- Saat jaringan putus, data masuk antrean MicroSD, dan baru dihapus setelah server membalas. Tanpa MicroSD, cadangannya 40 data (±2 menit) di RAM.
+- Saat jaringan putus, data masuk antrean MicroSD, dan baru dihapus setelah server membalas. Tanpa MicroSD, cadangannya 600 data (±30 menit) di RAM, yang hilang jika ESP32 mati. MicroSD yang gagal dicoba lagi tiap 2 menit.
 - PZEM mendapat daya komunikasi dari AC. Sensor yang tadinya terbaca lalu diam menandakan listrik padam.
 
 ### Peretasan Beretika
@@ -134,7 +145,7 @@ Alarm palsu 0 per node per hari, rata-rata deteksi 19 detik. Angka ini dari **da
 ### Capstone Proyek I
 
 - Alur lengkap dari sensor sampai tindakan teknisi dan umpan balik.
-- 38 tes web dan 15 tes AI.
+- 47 tes web dan 18 tes AI.
 - Menambah node tidak mengubah kode: Node > Tambah node, lalu masukkan kuncinya ke ESP32.
 
 ## Jika ada masalah
@@ -157,7 +168,7 @@ Jangan ikut mengirim `web\.env`, `firmware\credentials*.json`, `simulator\creden
 
 ## Yang perlu diperbarui di laporan dan slide
 
-- Interval kirim 3 detik.
+- Interval kirim awal 3 detik, bisa diubah 2–30 detik per node lewat Node > Ubah.
 - DHT22 di GPIO 4 dan 27.
 - Basis data PostgreSQL 18 dan backend Laravel 12, berjalan di laptop dan di Azure (App Service, VM, Key Vault, VNet).
 - Aplikasi HP berupa halaman web lewat QR, bukan aplikasi Flutter.

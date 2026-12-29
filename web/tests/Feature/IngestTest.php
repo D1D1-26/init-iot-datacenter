@@ -6,6 +6,7 @@ use App\Models\Incident;
 use App\Models\Node;
 use App\Models\SecurityEvent;
 use App\Models\Telemetry;
+use App\Services\FallbackGuard;
 use App\Services\IncidentManager;
 use App\Services\TelemetryIngestor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -117,6 +118,65 @@ class IngestTest extends TestCase
         $this->aiDown = true;
         $this->assertSame('AI_UNAVAILABLE', $this->send($node, $this->payload())['label']);
         $this->assertSame(1, Telemetry::count());
+    }
+
+    public function test_backend_guard_replaces_ai_when_it_is_down(): void
+    {
+        $node = $this->makeNode();
+        $node->update(['temp_limit_c' => 30, 'humidity_max' => 70]);
+        $this->aiDown = true;
+        $status = $this->send($node, $this->payload(over: ['rack_thermal' => ['temp_inlet_c' => 30.6, 'humidity_inlet_rh' => 75]]));
+        $this->assertSame(['CRITICAL', 'THERMAL_ANOMALY_RISK', true], [$status['status'], $status['label'], $status['alert']]);
+        $this->assertSame(['humidity', 'thermal'], Incident::pluck('family')->sort()->values()->all());
+        $this->assertSame(FallbackGuard::LAYER, Incident::first()->layer);
+        $this->assertTrue($node->refresh()->latest['ai_down']);
+
+        $blackout = ['ac_voltage_rms' => null, 'sensor_status' => 'NO_RESPONSE'];
+        $this->assertSame(1, app(TelemetryIngestor::class)->batch($node, [$this->payload($blackout, ['timestamp_utc' => now()->subMinute()->toISOString()])]));
+        $this->assertTrue(Incident::where('type', 'POWER_BLACKOUT_PRE_UPS')->sole()->is_backfill);
+    }
+
+    public function test_config_travels_with_the_ack_until_the_device_reports_it(): void
+    {
+        $node = $this->makeNode();
+        $config = $this->send($node, $this->payload())['config'];
+        $this->assertSame([27.0, 20.0, 80.0, 3, true], [$config['temp_limit_c'], $config['humidity_min'], $config['humidity_max'], $config['sample_interval_s'], $config['active']]);
+
+        Carbon::setTestNow(now()->addSeconds(3));
+        $applied = $this->payload(over: ['device_health' => ['config_rev' => $config['rev']], 'edge_anomaly_flag' => true, 'edge_alarm' => 'TEMP_HIGH']);
+        $this->assertArrayNotHasKey('config', $this->send($node, $applied));
+        $this->assertTrue($node->refresh()->configSynced());
+        $this->assertTrue((bool) Telemetry::latest('recorded_at')->first()->edge_alarm);
+        $this->assertSame('TEMP_HIGH', $node->latest['edge_alarm']);
+
+        $node->update(['temp_limit_c' => 25]);
+        $this->assertFalse($node->configSynced());
+        Carbon::setTestNow(now()->addSeconds(3));
+        $this->assertEquals(25, $this->send($node, $this->payload(over: ['device_health' => ['config_rev' => $config['rev']]]))['config']['temp_limit_c']);
+        Http::assertSent(fn ($r) => array_intersect_key((array) $r['limits'], array_flip(['temp_limit_c', 'humidity_max', 'thermal_roc_warn']))
+            == ['temp_limit_c' => 25, 'humidity_max' => 80, 'thermal_roc_warn' => 0.8]);
+    }
+
+    public function test_device_reads_only_its_own_config(): void
+    {
+        $node = $this->makeNode();
+        $this->makeNode('INIT-NODE-02');
+        $auth = ['X-Node-Id' => 'INIT-NODE-01', 'X-Api-Key' => 'kunci-INIT-NODE-01'];
+        $this->getJson('/api/v1/nodes/INIT-NODE-01/config', $auth)->assertOk()->assertJsonPath('active', true)->assertJsonPath('rev', $node->deviceConfig()['rev']);
+        $this->getJson('/api/v1/nodes/INIT-NODE-02/config', $auth)->assertForbidden();
+        $this->getJson('/api/v1/nodes/INIT-NODE-01/config')->assertUnauthorized();
+
+        $node->update(['is_active' => false]);
+        $this->getJson('/api/v1/nodes/INIT-NODE-01/config', $auth)->assertOk()->assertJsonPath('active', false);
+        $this->postJson('/api/v1/telemetry', $this->payload(), $auth)->assertUnauthorized();
+    }
+
+    public function test_offline_limit_follows_the_node_interval(): void
+    {
+        $node = $this->makeNode();
+        $this->assertSame(15, $node->offlineAfter());
+        $node->sample_interval_s = 30;
+        $this->assertSame(95, $node->offlineAfter());
     }
 
     public function test_replay_stale_and_spoofed_data_are_rejected_and_logged(): void
